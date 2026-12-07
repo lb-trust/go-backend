@@ -11,10 +11,14 @@ const copyButton = document.querySelector("#copy-vulnerabilities");
 const upgradeCommandValue = document.querySelector("#upgrade-command-value");
 const upgradeCommandNote = document.querySelector("#upgrade-command-note");
 const copyUpgradeCommandButton = document.querySelector("#copy-upgrade-command");
-const selectVisibleAgents = document.querySelector("#select-visible-agents");
-const selectedAgentCount = document.querySelector("#selected-agent-count");
-const downloadAgentReportJSON = document.querySelector("#download-agent-report-json");
-const downloadAgentReportPDF = document.querySelector("#download-agent-report-pdf");
+const openAgentReportButton = document.querySelector("#open-agent-report");
+const agentReportDialog = document.querySelector("#agent-report-dialog");
+const agentReportFormat = document.querySelector("#agent-report-format");
+const reportAgentSelection = document.querySelector("#report-agent-selection");
+const selectAllReportAgents = document.querySelector("#select-all-report-agents");
+const reportAgentList = document.querySelector("#report-agent-list");
+const selectedReportAgentCount = document.querySelector("#selected-report-agent-count");
+const downloadAgentReportButton = document.querySelector("#download-agent-report");
 const agentReportMessage = document.querySelector("#agent-report-message");
 let latestInventory = null;
 let latestUpgradeCommand = "";
@@ -75,63 +79,76 @@ function renderAgents() {
   agentList.replaceChildren();
   for (const agent of matchingAgents) {
     const item = document.createElement("li");
-    item.className = "wazuh-agent-item";
-    const selection = document.createElement("label");
-    selection.className = "wazuh-agent-selection";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = selectedAgentIDs.has(agent.id);
-    checkbox.disabled = reportLoading || inventoryLoading;
-    checkbox.setAttribute("aria-label", `Inclure ${agent.name || `l’agent ${agent.id}`} dans le rapport`);
-    const details = document.createElement("span");
-    details.className = "wazuh-agent-details";
-    const name = document.createElement("strong");
-    name.textContent = agent.name || `Agent ${agent.id}`;
-    const description = document.createElement("span");
-    description.textContent = [
-      `ID : ${agent.id}`,
-      agent.ip ? `IP : ${agent.ip}` : "",
-    ].filter(Boolean).join(" · ");
-    details.append(name, description);
-    selection.append(checkbox, details);
-    checkbox.addEventListener("change", () => {
-      if (checkbox.checked) selectedAgentIDs.add(agent.id);
-      else selectedAgentIDs.delete(agent.id);
-      syncReportControls(matchingAgents);
-    });
     const button = document.createElement("button");
     button.type = "button";
     button.className = "wazuh-agent";
-    button.textContent = "Consulter";
     button.disabled = inventoryLoading || reportLoading;
+    const name = document.createElement("strong");
+    name.textContent = agent.name || `Agent ${agent.id}`;
+    const details = document.createElement("span");
+    details.textContent = [
+      `ID : ${agent.id}`,
+      agent.ip ? `IP : ${agent.ip}` : "",
+    ].filter(Boolean).join(" · ");
+    button.append(name, details);
     button.addEventListener("click", () => selectAgent(agent, button));
-    item.append(selection, button);
+    item.append(button);
     agentList.append(item);
   }
   agentListMessage.textContent = matchingAgents.length
     ? ""
     : "Aucun agent ne correspond à cette recherche.";
-  syncReportControls(matchingAgents);
+  openAgentReportButton.disabled = agents.length === 0 || reportLoading;
 }
 
-function syncReportControls(visibleAgents) {
+function renderReportAgents() {
+  reportAgentList.replaceChildren();
+  for (const agent of agents) {
+    const item = document.createElement("li");
+    const label = document.createElement("label");
+    label.className = "report-agent-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedAgentIDs.has(agent.id);
+    checkbox.disabled = reportLoading;
+    checkbox.setAttribute("aria-label", `Inclure ${agent.name || `l’agent ${agent.id}`} (ID ${agent.id})`);
+    const details = document.createElement("span");
+    details.textContent = `${agent.name || `Agent ${agent.id}`} — ID : ${agent.id}`;
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedAgentIDs.add(agent.id);
+      else selectedAgentIDs.delete(agent.id);
+      syncReportControls();
+    });
+    label.append(checkbox, details);
+    item.append(label);
+    reportAgentList.append(item);
+  }
+  syncReportControls();
+}
+
+function syncReportControls() {
   const selectedCount = selectedAgentIDs.size;
-  selectedAgentCount.textContent = `${selectedCount} agent${selectedCount === 1 ? "" : "s"} sélectionné${selectedCount === 1 ? "" : "s"}`;
-  downloadAgentReportJSON.disabled = selectedCount === 0 || reportLoading || inventoryLoading;
-  downloadAgentReportPDF.disabled = selectedCount === 0 || reportLoading || inventoryLoading;
-  selectVisibleAgents.disabled = visibleAgents.length === 0 || reportLoading || inventoryLoading;
-  selectVisibleAgents.checked = visibleAgents.length > 0
-    && visibleAgents.every((agent) => selectedAgentIDs.has(agent.id));
-  selectVisibleAgents.indeterminate = visibleAgents.some((agent) => selectedAgentIDs.has(agent.id))
-    && !selectVisibleAgents.checked;
+  selectedReportAgentCount.textContent = `${selectedCount} agent${selectedCount === 1 ? "" : "s"} sélectionné${selectedCount === 1 ? "" : "s"}`;
+  const allSelected = agents.length > 0 && selectedCount === agents.length;
+  selectAllReportAgents.checked = allSelected;
+  selectAllReportAgents.indeterminate = selectedCount > 0 && !allSelected;
+  selectAllReportAgents.disabled = agents.length === 0 || reportLoading;
+  for (const checkbox of reportAgentList.querySelectorAll('input[type="checkbox"]')) {
+    checkbox.disabled = reportLoading;
+  }
+  reportAgentSelection.hidden = !agentReportFormat.value;
+  downloadAgentReportButton.disabled = !agentReportFormat.value || selectedCount === 0 || reportLoading;
 }
 
 function setReportLoading(loading) {
   reportLoading = loading;
   agentSearch.disabled = loading;
-  for (const checkbox of agentList.querySelectorAll('input[type="checkbox"]')) checkbox.disabled = loading || inventoryLoading;
   for (const button of agentList.querySelectorAll("button")) button.disabled = loading || inventoryLoading;
-  syncReportControls(visibleAgents());
+  openAgentReportButton.disabled = loading || agents.length === 0;
+  agentReportFormat.disabled = loading;
+  document.querySelector("#close-agent-report").disabled = loading;
+  document.querySelector("#cancel-agent-report").disabled = loading;
+  syncReportControls();
 }
 
 async function fetchSelectedInventories() {
@@ -165,7 +182,7 @@ function reportFilename(extension) {
 }
 
 function exportAgentReport(format) {
-  if (reportLoading || inventoryLoading || selectedAgentIDs.size === 0) return;
+  if (reportLoading || inventoryLoading || !format || selectedAgentIDs.size === 0) return;
   setReportLoading(true);
   agentReportMessage.textContent = "";
   fetchSelectedInventories().then((inventories) => {
@@ -278,8 +295,6 @@ async function selectAgent(agent, selectedButton) {
   inventoryLoading = true;
   agentSearch.disabled = true;
   for (const button of agentList.querySelectorAll("button")) button.disabled = true;
-  for (const checkbox of agentList.querySelectorAll('input[type="checkbox"]')) checkbox.disabled = true;
-  syncReportControls(visibleAgents());
   selectedButton.setAttribute("aria-busy", "true");
   message.textContent = `Chargement du récapitulatif de ${agent.name || agent.id}…`;
   document.querySelector("#agent-heading").textContent = `Agent ${agent.id}${agent.name ? ` — ${agent.name}` : ""}`;
@@ -299,8 +314,6 @@ async function selectAgent(agent, selectedButton) {
     inventoryLoading = false;
     agentSearch.disabled = false;
     for (const button of agentList.querySelectorAll("button")) button.disabled = reportLoading;
-    for (const checkbox of agentList.querySelectorAll('input[type="checkbox"]')) checkbox.disabled = reportLoading;
-    syncReportControls(visibleAgents());
     selectedButton.removeAttribute("aria-busy");
   }
 }
@@ -414,15 +427,29 @@ function renderInventory(inventory) {
 }
 
 agentSearch.addEventListener("input", renderAgents);
-selectVisibleAgents.addEventListener("change", () => {
-  for (const agent of visibleAgents()) {
-    if (selectVisibleAgents.checked) selectedAgentIDs.add(agent.id);
-    else selectedAgentIDs.delete(agent.id);
-  }
-  renderAgents();
+openAgentReportButton.addEventListener("click", () => {
+  agentReportFormat.value = "";
+  agentReportMessage.textContent = "";
+  renderReportAgents();
+  agentReportDialog.showModal();
 });
-downloadAgentReportJSON.addEventListener("click", () => exportAgentReport("json"));
-downloadAgentReportPDF.addEventListener("click", () => exportAgentReport("pdf"));
+agentReportFormat.addEventListener("change", syncReportControls);
+selectAllReportAgents.addEventListener("change", () => {
+  selectedAgentIDs.clear();
+  if (selectAllReportAgents.checked) {
+    for (const agent of agents) selectedAgentIDs.add(agent.id);
+  }
+  renderReportAgents();
+});
+downloadAgentReportButton.addEventListener("click", () => exportAgentReport(agentReportFormat.value));
+document.querySelector("#close-agent-report").addEventListener("click", () => agentReportDialog.close());
+document.querySelector("#cancel-agent-report").addEventListener("click", () => agentReportDialog.close());
+agentReportDialog.addEventListener("cancel", (event) => {
+  if (reportLoading) event.preventDefault();
+});
+agentReportDialog.addEventListener("click", (event) => {
+  if (event.target === agentReportDialog && !reportLoading) agentReportDialog.close();
+});
 document.querySelector("#close-vulnerabilities").addEventListener("click", () => results.close());
 results.addEventListener("click", (event) => {
   if (event.target === results) results.close();

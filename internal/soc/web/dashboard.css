@@ -87,22 +87,21 @@ h2 { font-size: 1.15rem; margin-bottom: 5px; }
 .home-link-label { color: #1849a9; font-size: .9rem; font-weight: 700; }
 .agent-search { display: grid; gap: 6px; max-width: 650px; }
 .agent-search input { width: 100%; }
-.report-controls { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 16px; }
-.report-controls .inline-option { display: inline-flex; }
-.report-controls .inline-option input { width: auto; }
-.report-controls button { font-size: .85rem; padding: 8px 12px; }
-.report-controls .muted { margin: 0; }
-.report-controls + .message:empty { display: none; }
 .wazuh-agent-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); list-style: none; margin: 14px 0 0; padding: 0; }
-.wazuh-agent-item { align-items: center; background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; display: flex; gap: 10px; padding: 10px; }
-.wazuh-agent-selection { align-items: center; display: flex; flex: 1; gap: 9px; min-width: 0; }
-.wazuh-agent-selection input { flex: none; min-height: 0; }
-.wazuh-agent-details { display: grid; gap: 5px; min-width: 0; }
-.wazuh-agent { background: #eef4ff; color: #1849a9; flex: none; font-size: .8rem; padding: 8px 10px; }
-.wazuh-agent:hover { background: #dbe8ff; border-color: #84adff; }
+.wazuh-agent { background: #fff; border: 1px solid #d0d5dd; color: #172033; display: grid; gap: 5px; padding: 12px; text-align: left; width: 100%; }
+.wazuh-agent:hover { background: #f8faff; border-color: #84adff; }
 .wazuh-agent:focus-visible { outline: 3px solid #155eef; outline-offset: 2px; }
-.wazuh-agent-selection span { color: #667085; font-size: .8rem; font-weight: 450; overflow-wrap: anywhere; }
+.wazuh-agent span { color: #667085; font-size: .8rem; font-weight: 450; overflow-wrap: anywhere; }
 .wazuh-agent[aria-busy="true"] { opacity: .6; }
+.report-format { margin: 16px 0; max-width: 320px; }
+.report-agent-list { background: #f8f9fc; border: 1px solid #e4e7ec; border-radius: 8px; display: grid; gap: 2px; list-style: none; margin: 8px 0 16px; max-height: 360px; overflow-y: auto; padding: 6px; }
+.report-agent-option { align-items: center; border-radius: 6px; display: flex; font-weight: 450; gap: 10px; padding: 9px; }
+.report-agent-option:hover { background: #eef4ff; }
+.report-agent-option input { flex: none; min-height: 0; }
+.report-agent-option span { overflow-wrap: anywhere; }
+.report-select-all { margin: 8px 0; }
+.report-select-all input { min-height: 0; }
+.report-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .vulnerability-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .vulnerability-table { min-width: 560px; }
 .vulnerability-table td:nth-child(2), .vulnerability-table td:last-child { font-variant-numeric: tabular-nums; }
@@ -201,9 +200,10 @@ tr:last-child td { border-bottom: 0; }
 .incident-row:hover { background: #f8faff; }
 .incident-row.queued:hover { background: #eaecf0; }
 .incident-row:focus-visible { outline: 2px solid #155eef; outline-offset: -2px; }
-#incident-dialog, #vulnerability-dialog { border: 1px solid #d0d5dd; border-radius: 12px; box-shadow: 0 20px 50px #10182840; color: #172033; max-height: min(90vh, 900px); max-width: 760px; padding: 24px; width: calc(100% - 32px); }
+#incident-dialog, #vulnerability-dialog, #agent-report-dialog { border: 1px solid #d0d5dd; border-radius: 12px; box-shadow: 0 20px 50px #10182840; color: #172033; max-height: min(90vh, 900px); max-width: 760px; padding: 24px; width: calc(100% - 32px); }
 #vulnerability-dialog { max-width: 900px; }
-#incident-dialog::backdrop, #vulnerability-dialog::backdrop { background: #10182880; }
+#agent-report-dialog { max-width: 640px; }
+#incident-dialog::backdrop, #vulnerability-dialog::backdrop, #agent-report-dialog::backdrop { background: #10182880; }
 .incident-dialog-header { align-items: flex-start; display: flex; justify-content: space-between; gap: 16px; }
 .incident-dialog-header h2 { overflow-wrap: anywhere; }
 .icon-button { align-items: center; display: inline-flex; flex: 0 0 36px; font-size: 1.35rem; height: 36px; justify-content: center; line-height: 1; padding: 4px; }
@@ -251,7 +251,7 @@ tr:last-child td { border-bottom: 0; }
   .filter-panel-content { grid-template-columns: minmax(0, 1fr); }
   .filters label { min-width: 0; }
   .vulnerability-actions { align-items: flex-start; flex-direction: column; }
-  #incident-dialog, #vulnerability-dialog { padding: 18px; }
+  #incident-dialog, #vulnerability-dialog, #agent-report-dialog { padding: 18px; }
   #alert-dialog { padding: 18px; }
   .incident-detail-grid { grid-template-columns: 1fr; }
 }
