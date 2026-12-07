@@ -87,11 +87,21 @@ h2 { font-size: 1.15rem; margin-bottom: 5px; }
 .home-link-label { color: #1849a9; font-size: .9rem; font-weight: 700; }
 .agent-search { display: grid; gap: 6px; max-width: 650px; }
 .agent-search input { width: 100%; }
+.report-controls { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 16px; }
+.report-controls .inline-option { display: inline-flex; }
+.report-controls .inline-option input { width: auto; }
+.report-controls button { font-size: .85rem; padding: 8px 12px; }
+.report-controls .muted { margin: 0; }
+.report-controls + .message:empty { display: none; }
 .wazuh-agent-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); list-style: none; margin: 14px 0 0; padding: 0; }
-.wazuh-agent { background: #fff; border: 1px solid #d0d5dd; color: #172033; display: grid; gap: 5px; padding: 12px; text-align: left; width: 100%; }
-.wazuh-agent:hover { background: #f8faff; border-color: #84adff; }
+.wazuh-agent-item { align-items: center; background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; display: flex; gap: 10px; padding: 10px; }
+.wazuh-agent-selection { align-items: center; display: flex; flex: 1; gap: 9px; min-width: 0; }
+.wazuh-agent-selection input { flex: none; min-height: 0; }
+.wazuh-agent-details { display: grid; gap: 5px; min-width: 0; }
+.wazuh-agent { background: #eef4ff; color: #1849a9; flex: none; font-size: .8rem; padding: 8px 10px; }
+.wazuh-agent:hover { background: #dbe8ff; border-color: #84adff; }
 .wazuh-agent:focus-visible { outline: 3px solid #155eef; outline-offset: 2px; }
-.wazuh-agent span { color: #667085; font-size: .8rem; font-weight: 450; overflow-wrap: anywhere; }
+.wazuh-agent-selection span { color: #667085; font-size: .8rem; font-weight: 450; overflow-wrap: anywhere; }
 .wazuh-agent[aria-busy="true"] { opacity: .6; }
 .vulnerability-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .vulnerability-table { min-width: 560px; }

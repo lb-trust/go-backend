@@ -37,7 +37,7 @@
     <section class="panel">
       <p class="eyebrow">INVENTAIRE LOGICIEL WAZUH</p>
       <h2>Choisir un agent</h2>
-      <p class="muted">Seuls les agents actuellement connectés au manager Wazuh sont listés. Sélectionnez-en un pour afficher son récapitulatif ; les logiciels sont triés par priorité et les détails des failles ne sont pas affichés.</p>
+      <p class="muted">Seuls les agents actuellement connectés au manager Wazuh sont listés. Consultez un agent ou cochez-en plusieurs pour télécharger leur rapport en PDF ou JSON. Les logiciels sont triés par priorité et les détails des failles ne sont pas affichés.</p>
       <div class="agent-search">
         <div class="field-help-control">
           <label for="agent-search">Rechercher</label>
@@ -50,6 +50,16 @@
         <span id="agent-search-help" class="muted">Nom du poste, ID agent ou adresse IP.</span>
       </div>
       <p id="agent-list-message" class="muted" role="status" aria-live="polite">Chargement des agents Wazuh…</p>
+      <div class="report-controls" aria-label="Export des rapports agents">
+        <label class="inline-option" for="select-visible-agents">
+          <input id="select-visible-agents" type="checkbox" disabled>
+          Sélectionner les agents affichés
+        </label>
+        <span id="selected-agent-count" class="muted">0 agent sélectionné</span>
+        <button id="download-agent-report-json" type="button" class="secondary" disabled>Télécharger JSON</button>
+        <button id="download-agent-report-pdf" type="button" class="secondary" disabled>Télécharger PDF</button>
+      </div>
+      <p id="agent-report-message" class="message" role="status" aria-live="polite"></p>
       <ul id="wazuh-agent-list" class="wazuh-agent-list" aria-label="Agents Wazuh"></ul>
     </section>
 
