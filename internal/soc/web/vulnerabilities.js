@@ -186,6 +186,9 @@ function exportAgentReport(format) {
   setReportLoading(true);
   agentReportMessage.textContent = "";
   fetchSelectedInventories().then((inventories) => {
+    inventories.sort((left, right) =>
+      left.agent_id.localeCompare(right.agent_id, undefined, { numeric: true }),
+    );
     const content = format === "json"
       ? JSON.stringify({ generated_at: new Date().toISOString(), agents: inventories }, null, 2)
       : createPDFReport(inventories);
@@ -262,17 +265,28 @@ function createPDFReport(inventories) {
     pages.push(lines.slice(index, index + pageLines));
   }
   const objects = [];
-  const pageReferences = pages.map((_, index) => `${4 + index * 2} 0 R`).join(" ");
+  const pageReferences = pages.map((_, index) => `${5 + index * 2} 0 R`).join(" ");
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[2] = `<< /Type /Pages /Kids [${pageReferences}] /Count ${pages.length} >>`;
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
   pages.forEach((pageLinesForPage, index) => {
-    const pageID = 4 + index * 2;
+    const pageID = 5 + index * 2;
     const contentID = pageID + 1;
-    const commands = pageLinesForPage.map((line, lineIndex) =>
-      `BT /F1 10 Tf 48 ${800 - lineIndex * 15} Td <${winAnsiHex(line)}> Tj ET`,
-    ).join("\n");
-    objects[pageID] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentID} 0 R >>`;
+    const commands = pageLinesForPage.map((line, lineIndex) => {
+      const y = 800 - lineIndex * 15;
+      if (lineIndex === 0 && index === 0) {
+        return `BT /F2 18 Tf 0.08 0.22 0.48 rg 48 ${y} Td <${winAnsiHex(line)}> Tj ET`;
+      }
+      if (line.startsWith("Agent ")) {
+        return `q 0.08 0.22 0.48 rg 42 ${y - 5} 510 19 re f Q\nBT /F2 11 Tf 1 1 1 rg 50 ${y} Td <${winAnsiHex(line)}> Tj ET`;
+      }
+      const isMetadata = line.startsWith("Généré le :") || line.startsWith("Nombre d'agents :");
+      const font = isMetadata ? "F1 9" : "F1 10";
+      const color = isMetadata ? "0.35 0.4 0.5" : "0.15 0.18 0.24";
+      return `BT /${font} Tf ${color} rg 48 ${y} Td <${winAnsiHex(line)}> Tj ET`;
+    }).join("\n");
+    objects[pageID] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentID} 0 R >>`;
     objects[contentID] = `<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`;
   });
   let document = "%PDF-1.4\n%SOC-report\n";
