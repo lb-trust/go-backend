@@ -582,7 +582,7 @@ function renderInventory(inventory) {
 agentSearch.addEventListener("input", applyAgentFilters);
 agentSort.addEventListener("change", renderAgents);
 document.addEventListener("click", (event) => {
-  for (const filter of document.querySelectorAll(".agent-multifilter[open]")) {
+  for (const filter of document.querySelectorAll(".agent-multifilter[open], .agent-search .help-tip[open]")) {
     if (!filter.contains(event.target)) filter.open = false;
   }
 });
