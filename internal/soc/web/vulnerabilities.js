@@ -6,8 +6,10 @@ const agentList = document.querySelector("#wazuh-agent-list");
 const agentListMessage = document.querySelector("#agent-list-message");
 const agentFilterMessage = document.querySelector("#agent-filter-message");
 const agentSort = document.querySelector("#agent-sort");
-const agentGroupFilter = document.querySelector("#agent-group-filter");
-const agentPriorityFilter = document.querySelector("#agent-priority-filter");
+const agentGroupOptions = document.querySelector("#agent-group-options");
+const agentPriorityOptions = document.querySelector("#agent-priority-options");
+const agentGroupSelectionLabel = document.querySelector("#agent-group-selection-label");
+const agentPrioritySelectionLabel = document.querySelector("#agent-priority-selection-label");
 const message = document.querySelector("#vulnerability-message");
 const results = document.querySelector("#vulnerability-dialog");
 const body = document.querySelector("#vulnerability-body");
@@ -28,6 +30,8 @@ let latestInventory = null;
 let latestUpgradeCommand = "";
 let agents = [];
 const selectedAgentIDs = new Set();
+const selectedAgentGroups = new Set();
+const selectedAgentPriorities = new Set();
 const agentPriorities = new Map();
 let inventoryLoading = false;
 let reportLoading = false;
@@ -74,13 +78,13 @@ async function loadAgents() {
 
 function visibleAgents() {
   const searchTerm = agentSearch.value.trim().toLocaleLowerCase("fr-FR");
-  const selectedGroup = agentGroupFilter.value;
-  const selectedPriority = agentPriorityFilter.value;
   const matchingAgents = agents.filter((agent) =>
     [agent.name, agent.id, agent.ip].some((value) =>
       (value || "").toLocaleLowerCase("fr-FR").includes(searchTerm))
-      && (!selectedGroup || (agent.groups || []).includes(selectedGroup))
-      && (!selectedPriority || agentPriorities.get(agent.id) === selectedPriority),
+      && (selectedAgentGroups.size === 0
+        || (agent.groups || []).some((group) => selectedAgentGroups.has(group)))
+      && (selectedAgentPriorities.size === 0
+        || selectedAgentPriorities.has(agentPriorities.get(agent.id))),
   );
   const [sortField, sortDirection] = agentSort.value.split("-");
   const multiplier = sortDirection === "desc" ? -1 : 1;
@@ -110,12 +114,46 @@ function compareAgentIPs(leftIP, rightIP) {
 }
 
 function renderGroupOptions() {
-  const selectedGroup = agentGroupFilter.value;
   const groups = [...new Set(agents.flatMap((agent) => agent.groups || []))]
     .sort((left, right) => left.localeCompare(right, "fr-FR", { sensitivity: "base" }));
-  agentGroupFilter.replaceChildren(new Option("Tous les groupes", ""));
-  for (const group of groups) agentGroupFilter.add(new Option(group, group));
-  if (groups.includes(selectedGroup)) agentGroupFilter.value = selectedGroup;
+  for (const selectedGroup of selectedAgentGroups) {
+    if (!groups.includes(selectedGroup)) selectedAgentGroups.delete(selectedGroup);
+  }
+  agentGroupOptions.replaceChildren();
+  for (const group of groups) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = group;
+    checkbox.checked = selectedAgentGroups.has(group);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedAgentGroups.add(group);
+      else selectedAgentGroups.delete(group);
+      updateAgentFilterLabels();
+      applyAgentFilters();
+    });
+    label.append(checkbox, document.createTextNode(` ${group}`));
+    agentGroupOptions.append(label);
+  }
+  updateAgentFilterLabels();
+}
+
+function updateAgentFilterLabels() {
+  agentGroupSelectionLabel.textContent = selectedAgentGroups.size
+    ? `${selectedAgentGroups.size} sélectionné${selectedAgentGroups.size > 1 ? "s" : ""}`
+    : "Tous";
+  agentPrioritySelectionLabel.textContent = selectedAgentPriorities.size
+    ? `${selectedAgentPriorities.size} sélectionné${selectedAgentPriorities.size > 1 ? "s" : ""}`
+    : "Tous";
+}
+
+function setAgentFilterCheckboxesDisabled(disabled) {
+  for (const checkbox of [
+    ...agentGroupOptions.querySelectorAll('input[type="checkbox"]'),
+    ...agentPriorityOptions.querySelectorAll('input[type="checkbox"]'),
+  ]) {
+    checkbox.disabled = disabled;
+  }
 }
 
 function renderAgents() {
@@ -147,9 +185,9 @@ function renderAgents() {
 
 async function loadAgentPriorities() {
   const searchTerm = agentSearch.value.trim().toLocaleLowerCase("fr-FR");
-  const selectedGroup = agentGroupFilter.value;
   const agentsToCheck = agents.filter((agent) =>
-    (!selectedGroup || (agent.groups || []).includes(selectedGroup))
+    (selectedAgentGroups.size === 0
+      || (agent.groups || []).some((group) => selectedAgentGroups.has(group)))
       && [agent.name, agent.id, agent.ip].some((value) =>
         (value || "").toLocaleLowerCase("fr-FR").includes(searchTerm)),
   ).filter((agent) => !agentPriorities.has(agent.id));
@@ -167,27 +205,31 @@ async function loadAgentPriorities() {
 
 async function applyAgentFilters() {
   agentFilterMessage.textContent = "";
-  if (!agentPriorityFilter.value) {
+  if (selectedAgentPriorities.size === 0) {
     renderAgents();
     return;
   }
   if (priorityFilterLoading) return;
   priorityFilterLoading = true;
-  for (const control of [agentSearch, agentSort, agentGroupFilter]) control.disabled = true;
-  agentPriorityFilter.disabled = true;
+  for (const control of [agentSearch, agentSort]) control.disabled = true;
+  setAgentFilterCheckboxesDisabled(true);
   renderAgents();
   try {
     await loadAgentPriorities();
     agentFilterMessage.textContent = "";
     renderAgents();
   } catch (error) {
-    agentPriorityFilter.value = "";
+    selectedAgentPriorities.clear();
+    for (const checkbox of agentPriorityOptions.querySelectorAll('input[type="checkbox"]')) {
+      checkbox.checked = false;
+    }
+    updateAgentFilterLabels();
     renderAgents();
     agentFilterMessage.textContent = `Impossible de charger les niveaux d’alerte : ${error.message}`;
   } finally {
     priorityFilterLoading = false;
-    for (const control of [agentSearch, agentSort, agentGroupFilter]) control.disabled = inventoryLoading;
-    agentPriorityFilter.disabled = inventoryLoading;
+    for (const control of [agentSearch, agentSort]) control.disabled = inventoryLoading;
+    setAgentFilterCheckboxesDisabled(inventoryLoading);
     renderAgents();
   }
 }
@@ -234,9 +276,8 @@ function syncReportControls() {
 function setReportLoading(loading) {
   reportLoading = loading;
   agentSearch.disabled = loading;
-  for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) {
-    control.disabled = loading || inventoryLoading || priorityFilterLoading;
-  }
+  agentSort.disabled = loading || inventoryLoading || priorityFilterLoading;
+  setAgentFilterCheckboxesDisabled(loading || inventoryLoading || priorityFilterLoading);
   for (const button of agentList.querySelectorAll("button")) button.disabled = loading || inventoryLoading;
   openAgentReportButton.disabled = loading || agents.length === 0;
   agentReportFormat.disabled = loading;
@@ -402,7 +443,8 @@ async function selectAgent(agent, selectedButton) {
   if (inventoryLoading || reportLoading) return;
   inventoryLoading = true;
   agentSearch.disabled = true;
-  for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) control.disabled = true;
+  agentSort.disabled = true;
+  setAgentFilterCheckboxesDisabled(true);
   for (const button of agentList.querySelectorAll("button")) button.disabled = true;
   selectedButton.setAttribute("aria-busy", "true");
   message.textContent = `Chargement du récapitulatif de ${agent.name || agent.id}…`;
@@ -422,7 +464,8 @@ async function selectAgent(agent, selectedButton) {
   } finally {
     inventoryLoading = false;
     agentSearch.disabled = false;
-    for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) control.disabled = false;
+    agentSort.disabled = false;
+    setAgentFilterCheckboxesDisabled(false);
     for (const button of agentList.querySelectorAll("button")) button.disabled = reportLoading;
     selectedButton.removeAttribute("aria-busy");
   }
@@ -538,8 +581,14 @@ function renderInventory(inventory) {
 
 agentSearch.addEventListener("input", applyAgentFilters);
 agentSort.addEventListener("change", renderAgents);
-agentGroupFilter.addEventListener("change", applyAgentFilters);
-agentPriorityFilter.addEventListener("change", applyAgentFilters);
+agentPriorityOptions.addEventListener("change", (event) => {
+  const checkbox = event.target;
+  if (!(checkbox instanceof HTMLInputElement) || checkbox.type !== "checkbox") return;
+  if (checkbox.checked) selectedAgentPriorities.add(checkbox.value);
+  else selectedAgentPriorities.delete(checkbox.value);
+  updateAgentFilterLabels();
+  applyAgentFilters();
+});
 openAgentReportButton.addEventListener("click", () => {
   agentReportFormat.value = "";
   agentReportMessage.textContent = "";

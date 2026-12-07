@@ -60,23 +60,20 @@
             <option value="name-asc">Nom A à Z</option>
           </select>
         </label>
-        <label for="agent-group-filter">
-          Groupe
-          <select id="agent-group-filter">
-            <option value="">Tous les groupes</option>
-          </select>
-        </label>
-        <label for="agent-priority-filter">
-          Niveau d’alerte le plus élevé
-          <select id="agent-priority-filter">
-            <option value="">Tous les niveaux</option>
-            <option value="critical">Critique</option>
-            <option value="high">Élevée</option>
-            <option value="medium">Moyenne</option>
-            <option value="low">Faible</option>
-            <option value="unknown">Aucune détection</option>
-          </select>
-        </label>
+        <details class="agent-multifilter">
+          <summary>Groupes <span id="agent-group-selection-label">Tous</span></summary>
+          <div id="agent-group-options" class="agent-multifilter-options" role="group" aria-label="Filtrer par groupe"></div>
+        </details>
+        <details class="agent-multifilter">
+          <summary>Niveau d’alerte le plus élevé <span id="agent-priority-selection-label">Tous</span></summary>
+          <div id="agent-priority-options" class="agent-multifilter-options" role="group" aria-label="Filtrer par niveau d’alerte">
+            <label><input type="checkbox" value="critical"> Critique</label>
+            <label><input type="checkbox" value="high"> Élevée</label>
+            <label><input type="checkbox" value="medium"> Moyenne</label>
+            <label><input type="checkbox" value="low"> Faible</label>
+            <label><input type="checkbox" value="unknown"> Aucune détection</label>
+          </div>
+        </details>
       </div>
       <p id="agent-filter-message" class="muted" role="status" aria-live="polite"></p>
       <p id="agent-list-message" class="muted" role="status" aria-live="polite">Chargement des agents Wazuh…</p>
