@@ -581,6 +581,11 @@ function renderInventory(inventory) {
 
 agentSearch.addEventListener("input", applyAgentFilters);
 agentSort.addEventListener("change", renderAgents);
+document.addEventListener("click", (event) => {
+  for (const filter of document.querySelectorAll(".agent-multifilter[open]")) {
+    if (!filter.contains(event.target)) filter.open = false;
+  }
+});
 agentPriorityOptions.addEventListener("change", (event) => {
   const checkbox = event.target;
   if (!(checkbox instanceof HTMLInputElement) || checkbox.type !== "checkbox") return;
