@@ -49,6 +49,36 @@
         <input id="agent-search" name="search" type="search" maxlength="128" autocomplete="off" aria-describedby="agent-search-help">
         <span id="agent-search-help" class="muted">Nom du poste, ID agent ou adresse IP.</span>
       </div>
+      <div class="agent-filters" aria-label="Filtres des agents">
+        <label for="agent-sort">
+          Trier les agents
+          <select id="agent-sort">
+            <option value="id-asc">ID croissant</option>
+            <option value="id-desc">ID décroissant</option>
+            <option value="ip-asc">IP croissante</option>
+            <option value="ip-desc">IP décroissante</option>
+            <option value="name-asc">Nom A à Z</option>
+          </select>
+        </label>
+        <label for="agent-group-filter">
+          Groupe
+          <select id="agent-group-filter">
+            <option value="">Tous les groupes</option>
+          </select>
+        </label>
+        <label for="agent-priority-filter">
+          Niveau d’alerte le plus élevé
+          <select id="agent-priority-filter">
+            <option value="">Tous les niveaux</option>
+            <option value="critical">Critique</option>
+            <option value="high">Élevée</option>
+            <option value="medium">Moyenne</option>
+            <option value="low">Faible</option>
+            <option value="unknown">Aucune détection</option>
+          </select>
+        </label>
+      </div>
+      <p id="agent-filter-message" class="muted" role="status" aria-live="polite"></p>
       <p id="agent-list-message" class="muted" role="status" aria-live="polite">Chargement des agents Wazuh…</p>
       <button id="open-agent-report" type="button" class="secondary" disabled>Télécharger un résumé</button>
       <ul id="wazuh-agent-list" class="wazuh-agent-list" aria-label="Agents Wazuh"></ul>

@@ -4,6 +4,10 @@ const sessionKey = "soc-admin-session";
 const agentSearch = document.querySelector("#agent-search");
 const agentList = document.querySelector("#wazuh-agent-list");
 const agentListMessage = document.querySelector("#agent-list-message");
+const agentFilterMessage = document.querySelector("#agent-filter-message");
+const agentSort = document.querySelector("#agent-sort");
+const agentGroupFilter = document.querySelector("#agent-group-filter");
+const agentPriorityFilter = document.querySelector("#agent-priority-filter");
 const message = document.querySelector("#vulnerability-message");
 const results = document.querySelector("#vulnerability-dialog");
 const body = document.querySelector("#vulnerability-body");
@@ -24,8 +28,10 @@ let latestInventory = null;
 let latestUpgradeCommand = "";
 let agents = [];
 const selectedAgentIDs = new Set();
+const agentPriorities = new Map();
 let inventoryLoading = false;
 let reportLoading = false;
+let priorityFilterLoading = false;
 const priorityLabels = {
   critical: "Critique",
   high: "Élevée",
@@ -68,10 +74,48 @@ async function loadAgents() {
 
 function visibleAgents() {
   const searchTerm = agentSearch.value.trim().toLocaleLowerCase("fr-FR");
-  return agents.filter((agent) =>
+  const selectedGroup = agentGroupFilter.value;
+  const selectedPriority = agentPriorityFilter.value;
+  const matchingAgents = agents.filter((agent) =>
     [agent.name, agent.id, agent.ip].some((value) =>
-      (value || "").toLocaleLowerCase("fr-FR").includes(searchTerm)),
+      (value || "").toLocaleLowerCase("fr-FR").includes(searchTerm))
+      && (!selectedGroup || (agent.groups || []).includes(selectedGroup))
+      && (!selectedPriority || agentPriorities.get(agent.id) === selectedPriority),
   );
+  const [sortField, sortDirection] = agentSort.value.split("-");
+  const multiplier = sortDirection === "desc" ? -1 : 1;
+  return matchingAgents.sort((left, right) => {
+    if (sortField === "ip") return compareAgentIPs(left.ip, right.ip) * multiplier;
+    if (sortField === "name") {
+      return (left.name || "").localeCompare(right.name || "", "fr-FR", { sensitivity: "base" }) * multiplier;
+    }
+    return left.id.localeCompare(right.id, undefined, { numeric: true }) * multiplier;
+  });
+}
+
+function compareAgentIPs(leftIP, rightIP) {
+  const leftParts = (leftIP || "").split(".");
+  const rightParts = (rightIP || "").split(".");
+  if (leftParts.length === 4 && rightParts.length === 4) {
+    const leftOctets = leftParts.map(Number);
+    const rightOctets = rightParts.map(Number);
+    if (leftOctets.concat(rightOctets).every((octet) => Number.isInteger(octet) && octet >= 0 && octet <= 255)) {
+      for (let index = 0; index < 4; index += 1) {
+        if (leftOctets[index] !== rightOctets[index]) return leftOctets[index] - rightOctets[index];
+      }
+      return 0;
+    }
+  }
+  return (leftIP || "").localeCompare(rightIP || "", undefined, { numeric: true });
+}
+
+function renderGroupOptions() {
+  const selectedGroup = agentGroupFilter.value;
+  const groups = [...new Set(agents.flatMap((agent) => agent.groups || []))]
+    .sort((left, right) => left.localeCompare(right, "fr-FR", { sensitivity: "base" }));
+  agentGroupFilter.replaceChildren(new Option("Tous les groupes", ""));
+  for (const group of groups) agentGroupFilter.add(new Option(group, group));
+  if (groups.includes(selectedGroup)) agentGroupFilter.value = selectedGroup;
 }
 
 function renderAgents() {
@@ -82,7 +126,7 @@ function renderAgents() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "wazuh-agent";
-    button.disabled = inventoryLoading || reportLoading;
+    button.disabled = inventoryLoading || reportLoading || priorityFilterLoading;
     const name = document.createElement("strong");
     name.textContent = agent.name || `Agent ${agent.id}`;
     const details = document.createElement("span");
@@ -97,8 +141,55 @@ function renderAgents() {
   }
   agentListMessage.textContent = matchingAgents.length
     ? ""
-    : "Aucun agent ne correspond à cette recherche.";
-  openAgentReportButton.disabled = agents.length === 0 || reportLoading;
+    : "Aucun agent ne correspond à ces filtres.";
+  openAgentReportButton.disabled = agents.length === 0 || reportLoading || priorityFilterLoading;
+}
+
+async function loadAgentPriorities() {
+  const searchTerm = agentSearch.value.trim().toLocaleLowerCase("fr-FR");
+  const selectedGroup = agentGroupFilter.value;
+  const agentsToCheck = agents.filter((agent) =>
+    (!selectedGroup || (agent.groups || []).includes(selectedGroup))
+      && [agent.name, agent.id, agent.ip].some((value) =>
+        (value || "").toLocaleLowerCase("fr-FR").includes(searchTerm)),
+  ).filter((agent) => !agentPriorities.has(agent.id));
+  const batchSize = 5;
+  for (let index = 0; index < agentsToCheck.length; index += batchSize) {
+    const batch = agentsToCheck.slice(index, index + batchSize);
+    agentFilterMessage.textContent =
+      `Chargement des niveaux d’alerte ${index + 1}-${index + batch.length}/${agentsToCheck.length}…`;
+    const inventories = await Promise.all(batch.map((agent) => searchVulnerabilities(agent.id)));
+    inventories.forEach((inventory, batchIndex) => {
+      agentPriorities.set(batch[batchIndex].id, inventory.software[0]?.priority || "unknown");
+    });
+  }
+}
+
+async function applyAgentFilters() {
+  agentFilterMessage.textContent = "";
+  if (!agentPriorityFilter.value) {
+    renderAgents();
+    return;
+  }
+  if (priorityFilterLoading) return;
+  priorityFilterLoading = true;
+  for (const control of [agentSearch, agentSort, agentGroupFilter]) control.disabled = true;
+  agentPriorityFilter.disabled = true;
+  renderAgents();
+  try {
+    await loadAgentPriorities();
+    agentFilterMessage.textContent = "";
+    renderAgents();
+  } catch (error) {
+    agentPriorityFilter.value = "";
+    renderAgents();
+    agentFilterMessage.textContent = `Impossible de charger les niveaux d’alerte : ${error.message}`;
+  } finally {
+    priorityFilterLoading = false;
+    for (const control of [agentSearch, agentSort, agentGroupFilter]) control.disabled = inventoryLoading;
+    agentPriorityFilter.disabled = inventoryLoading;
+    renderAgents();
+  }
 }
 
 function renderReportAgents() {
@@ -143,6 +234,9 @@ function syncReportControls() {
 function setReportLoading(loading) {
   reportLoading = loading;
   agentSearch.disabled = loading;
+  for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) {
+    control.disabled = loading || inventoryLoading || priorityFilterLoading;
+  }
   for (const button of agentList.querySelectorAll("button")) button.disabled = loading || inventoryLoading;
   openAgentReportButton.disabled = loading || agents.length === 0;
   agentReportFormat.disabled = loading;
@@ -308,6 +402,7 @@ async function selectAgent(agent, selectedButton) {
   if (inventoryLoading || reportLoading) return;
   inventoryLoading = true;
   agentSearch.disabled = true;
+  for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) control.disabled = true;
   for (const button of agentList.querySelectorAll("button")) button.disabled = true;
   selectedButton.setAttribute("aria-busy", "true");
   message.textContent = `Chargement du récapitulatif de ${agent.name || agent.id}…`;
@@ -327,6 +422,7 @@ async function selectAgent(agent, selectedButton) {
   } finally {
     inventoryLoading = false;
     agentSearch.disabled = false;
+    for (const control of [agentSort, agentGroupFilter, agentPriorityFilter]) control.disabled = false;
     for (const button of agentList.querySelectorAll("button")) button.disabled = reportLoading;
     selectedButton.removeAttribute("aria-busy");
   }
@@ -440,7 +536,10 @@ function renderInventory(inventory) {
   return inventory;
 }
 
-agentSearch.addEventListener("input", renderAgents);
+agentSearch.addEventListener("input", applyAgentFilters);
+agentSort.addEventListener("change", renderAgents);
+agentGroupFilter.addEventListener("change", applyAgentFilters);
+agentPriorityFilter.addEventListener("change", applyAgentFilters);
 openAgentReportButton.addEventListener("click", () => {
   agentReportFormat.value = "";
   agentReportMessage.textContent = "";
@@ -471,6 +570,7 @@ results.addEventListener("click", (event) => {
 
 loadAgents().then((result) => {
   agents = result;
+  renderGroupOptions();
   renderAgents();
 }).catch((error) => {
   agentListMessage.textContent = error.message;

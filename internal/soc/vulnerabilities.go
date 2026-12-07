@@ -271,9 +271,10 @@ type wazuhAgentBuckets struct {
 }
 
 type vulnerabilityAgent struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	IP   string `json:"ip"`
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	IP     string   `json:"ip"`
+	Groups []string `json:"groups,omitempty"`
 }
 
 func (b *Backend) vulnerabilityAgentsHandler(w http.ResponseWriter, r *http.Request) {
@@ -382,10 +383,11 @@ func (b *Backend) fetchCurrentWazuhAgents(ctx context.Context, source WazuhSourc
 		var result struct {
 			Data struct {
 				Agents []struct {
-					ID     string `json:"id"`
-					Name   string `json:"name"`
-					IP     string `json:"ip"`
-					Status string `json:"status"`
+					ID     string   `json:"id"`
+					Name   string   `json:"name"`
+					IP     string   `json:"ip"`
+					Group  []string `json:"group"`
+					Status string   `json:"status"`
 				} `json:"affected_items"`
 				Total int `json:"total_affected_items"`
 			} `json:"data"`
@@ -402,7 +404,9 @@ func (b *Backend) fetchCurrentWazuhAgents(ctx context.Context, source WazuhSourc
 			if agent.ID == "" || !strings.EqualFold(agent.Status, "active") {
 				continue
 			}
-			agentsByID[agent.ID] = vulnerabilityAgent{ID: agent.ID, Name: agent.Name, IP: agent.IP}
+			agentsByID[agent.ID] = vulnerabilityAgent{
+				ID: agent.ID, Name: agent.Name, IP: agent.IP, Groups: agent.Group,
+			}
 		}
 		offset += len(result.Data.Agents)
 		if offset >= result.Data.Total {

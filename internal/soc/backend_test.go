@@ -2486,7 +2486,7 @@ func TestVulnerabilityAgentsListUsesCurrentManagerAgents(t *testing.T) {
 					r.Method, r.URL.String(), r.Header.Get("Authorization"))
 			}
 			_, _ = w.Write([]byte(`{"data":{"affected_items":[
-				{"id":"007","name":"poste-test","ip":"192.0.2.7","status":"active"},
+				{"id":"007","name":"poste-test","ip":"192.0.2.7","group":["production","linux"],"status":"active"},
 				{"id":"008","name":"poste-déconnecté","ip":"192.0.2.8","status":"disconnected"}
 			],"total_affected_items":2,"total_failed_items":0,"failed_items":[]},"error":0}`))
 		default:
@@ -2529,7 +2529,8 @@ func TestVulnerabilityAgentsListUsesCurrentManagerAgents(t *testing.T) {
 	for _, agent := range agents {
 		agentsByID[agent.ID] = agent
 	}
-	if merged := agentsByID["007"]; merged.Name != "poste-test" || merged.IP != "192.0.2.7" {
+	if merged := agentsByID["007"]; merged.Name != "poste-test" || merged.IP != "192.0.2.7" ||
+		len(merged.Groups) != 2 || merged.Groups[0] != "production" || merged.Groups[1] != "linux" {
 		t.Fatalf("active agent = %#v", merged)
 	}
 	if _, disconnected := agentsByID["008"]; disconnected {
