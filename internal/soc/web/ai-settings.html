@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Configuration de l’IA — Console SOC</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <a class="eyebrow brand-home" href="/">TRUSTINFO SOC</a>
+        <h1>Configuration de l’IA</h1>
+      </div>
+      <details class="account-menu">
+        <summary aria-label="Ouvrir le menu">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </summary>
+        <nav aria-label="Menu principal">
+          <a href="/">Accueil</a>
+          <a href="/events">Événements</a>
+          <a href="/vulnerabilities">Versions à mettre à jour</a>
+          <a href="/maintenance">État de la collecte Wazuh</a>
+          <a href="/accounts">Gestion des comptes</a>
+          <a href="/settings">Configuration Wazuh</a>
+          <a href="/ai-settings">Configuration de l’IA</a>
+          <button id="logout" type="button" class="link-button">Se déconnecter</button>
+        </nav>
+      </details>
+    </header>
+
+    <section class="panel">
+      <p class="eyebrow">FOURNISSEUR D’ANALYSE</p>
+      <h2>Choisir une IA locale ou une API</h2>
+      <p class="muted">Les analyses en file sont envoyées une par une selon l’intervalle choisi, y compris celles forcées depuis un incident. L’analyse directe lancée via l’API dédiée reste immédiate.</p>
+      <form id="ai-settings-form" class="admin-form ai-settings-form">
+        <label for="ai-provider">Fournisseur</label>
+        <select id="ai-provider" required>
+          <option value="local">IA locale (Ollama)</option>
+          <option value="api">API compatible OpenAI</option>
+        </select>
+
+        <label for="ai-base-url" id="ai-url-label">URL d’Ollama</label>
+        <input id="ai-base-url" type="url" required>
+        <p id="ai-url-help" class="muted"></p>
+
+        <label for="ai-model">Nom du modèle</label>
+        <input id="ai-model" maxlength="128" required>
+
+        <div id="ai-key-fields" hidden>
+          <label for="ai-api-key">Clé API</label>
+          <input id="ai-api-key" type="password" autocomplete="new-password">
+          <p id="ai-key-state" class="muted"></p>
+          <label class="inline-option" for="ai-clear-key">
+            <input id="ai-clear-key" type="checkbox">
+            Supprimer la clé API enregistrée
+          </label>
+          <p class="muted">La clé est chiffrée dans la base locale et n’est jamais renvoyée à l’interface. Son stockage nécessite SOC_CREDENTIAL_KEY_FILE.</p>
+        </div>
+
+        <label for="ai-interval">Délai entre deux analyses automatiques (secondes)</label>
+        <input id="ai-interval" type="number" min="5" max="3600" step="5" required>
+        <p class="muted">Valeur autorisée : 5 secondes à 1 heure. Pour limiter les appels, commencez par 60 secondes ou plus.</p>
+
+        <button id="save-ai-settings" type="submit">Enregistrer la configuration</button>
+      </form>
+      <p id="ai-settings-message" class="message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="/assets/account-menu.js" defer></script>
+  <script src="/assets/ai-settings.js" defer></script>
+</body>
+</html>

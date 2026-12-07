@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-//go:embed web/home.html web/home.js web/index.html web/dashboard.css web/dashboard.js web/maintenance.html web/maintenance.js web/accounts.html web/settings.html web/admin.js web/vulnerabilities.html web/vulnerabilities.js web/account-menu.js
+//go:embed web/home.html web/home.js web/index.html web/dashboard.css web/dashboard.js web/maintenance.html web/maintenance.js web/accounts.html web/settings.html web/ai-settings.html web/ai-settings.js web/admin.js web/vulnerabilities.html web/vulnerabilities.js web/account-menu.js
 var dashboardFiles embed.FS
 
 func dashboardHandler() http.Handler {
@@ -68,6 +68,19 @@ func dashboardHandler() http.Handler {
 			w.WriteHeader(http.StatusOK)
 			if _, err := w.Write(page); err != nil {
 				log.Printf("envoyer la page des vulnérabilités: %v", err)
+			}
+			return
+		} else if r.URL.Path == "/ai-settings" {
+			page, err := dashboardFiles.ReadFile("web/ai-settings.html")
+			if err != nil {
+				log.Printf("lire la configuration IA embarquée: %v", err)
+				http.Error(w, "erreur interne", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			if _, err := w.Write(page); err != nil {
+				log.Printf("envoyer la configuration IA: %v", err)
 			}
 			return
 		} else if r.URL.Path == "/accounts" || r.URL.Path == "/settings" {

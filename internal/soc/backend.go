@@ -385,6 +385,22 @@ CREATE TABLE IF NOT EXISTS soc_settings (
 		`INSERT OR IGNORE INTO soc_settings(key, value) VALUES('ai_enabled', 'true')`); err != nil {
 		return fmt.Errorf("initialiser les paramètres SOC: %w", err)
 	}
+	defaultAISettings, err := json.Marshal(storedAISettings{
+		Provider: "local", BaseURL: b.config.OllamaURL, Model: b.config.OllamaModel,
+		IntervalSeconds: defaultAIIntervalSeconds,
+	})
+	if err != nil {
+		return fmt.Errorf("initialiser la configuration IA: %w", err)
+	}
+	if _, err := b.db.ExecContext(ctx,
+		`INSERT OR IGNORE INTO soc_settings(key, value) VALUES('ai_config', ?)`,
+		string(defaultAISettings)); err != nil {
+		return fmt.Errorf("initialiser la configuration IA: %w", err)
+	}
+	if _, err := b.db.ExecContext(ctx,
+		`INSERT OR IGNORE INTO soc_settings(key, value) VALUES('ai_last_sent_at', '')`); err != nil {
+		return fmt.Errorf("initialiser la cadence d’analyse IA: %w", err)
+	}
 	if _, err := b.db.ExecContext(ctx,
 		`UPDATE incident_ai_jobs SET status = 'pending' WHERE status = 'processing'`); err != nil {
 		return fmt.Errorf("récupérer les analyses interrompues: %w", err)

@@ -21,6 +21,7 @@ func (b *Backend) Handler() http.Handler {
 	mux.Handle("GET /events", dashboardHandler())
 	mux.Handle("GET /accounts", dashboardHandler())
 	mux.Handle("GET /settings", dashboardHandler())
+	mux.Handle("GET /ai-settings", dashboardHandler())
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -43,6 +44,8 @@ func (b *Backend) Handler() http.Handler {
 	mux.Handle("GET /api/vulnerabilities/agents", b.authenticate(http.HandlerFunc(b.vulnerabilityAgentsHandler)))
 	mux.Handle("GET /api/vulnerabilities", b.authenticate(http.HandlerFunc(b.vulnerabilitiesHandler)))
 	mux.Handle("PATCH /api/control/ai", b.authenticateAdminRequest(http.HandlerFunc(b.setAIControlHandler)))
+	mux.Handle("GET /api/admin/ai-settings", b.authenticateAdminRequest(http.HandlerFunc(b.aiSettingsHandler)))
+	mux.Handle("PUT /api/admin/ai-settings", b.authenticateAdminRequest(http.HandlerFunc(b.aiSettingsHandler)))
 	mux.Handle("POST /api/incidents/{id}/queue", b.authenticateAdminRequest(http.HandlerFunc(b.queueIncidentHandler)))
 	mux.Handle("DELETE /api/incidents/{id}/queue", b.authenticateAdminRequest(http.HandlerFunc(b.removeQueuedIncidentHandler)))
 	mux.Handle("GET /api/clients", b.authenticate(http.HandlerFunc(b.listClientsHandler)))
@@ -62,6 +65,44 @@ func (b *Backend) Handler() http.Handler {
 		}()
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func (b *Backend) aiSettingsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		settings, err := b.AISettings(r.Context())
+		if err != nil {
+			writeInternalError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, settings)
+		return
+	}
+	var payload struct {
+		Provider        string `json:"provider"`
+		BaseURL         string `json:"base_url"`
+		Model           string `json:"model"`
+		IntervalSeconds int    `json:"interval_seconds"`
+		APIKey          string `json:"api_key"`
+		ClearAPIKey     bool   `json:"clear_api_key"`
+	}
+	if err := decodeBody(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	settings := AISettings{
+		Provider: payload.Provider, BaseURL: payload.BaseURL, Model: payload.Model,
+		IntervalSeconds: payload.IntervalSeconds, apiKey: payload.APIKey,
+	}
+	if err := b.SetAISettings(r.Context(), settings, payload.ClearAPIKey); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	saved, err := b.AISettings(r.Context())
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
 }
 
 func (b *Backend) aiControlHandler(w http.ResponseWriter, r *http.Request) {
@@ -457,7 +498,14 @@ func (b *Backend) saveAnalysis(ctx context.Context, tenantID, incidentID, analys
 }
 
 func (b *Backend) analyzeIncident(ctx context.Context, incident Incident) (string, error) {
-	return b.callOllama(ctx, incident)
+	settings, err := b.AISettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	if settings.Provider == "api" {
+		return b.callAIAPI(ctx, incident, settings)
+	}
+	return b.callOllamaAt(ctx, incident, settings.BaseURL, settings.Model)
 }
 
 func queryLimit(r *http.Request, fallback, maximum int) (int, error) {

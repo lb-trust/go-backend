@@ -119,6 +119,7 @@ func TestHomeAndEventsPagesAreRoutedSeparately(t *testing.T) {
 	}{
 		{path: "/", contains: "État général du parc", script: "/assets/home.js"},
 		{path: "/events", contains: "<h1>Événements</h1>", script: "/assets/dashboard.js"},
+		{path: "/ai-settings", contains: "<h1>Configuration de l’IA</h1>", script: "/assets/ai-settings.js"},
 	} {
 		response, err := http.Get(server.URL + page.path)
 		if err != nil {
@@ -1405,6 +1406,170 @@ func TestCallOllamaKeepsUntrustedIncidentDataOutOfSystemPrompt(t *testing.T) {
 	}
 	if analysis != "Analyse de test" {
 		t.Fatalf("analysis = %q, want mock response", analysis)
+	}
+}
+
+func TestConfiguredAIAPIUsesEncryptedKeyAndOpenAICompatibleRequest(t *testing.T) {
+	const apiKey = "test-api-secret"
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("API path = %q, want /v1/chat/completions", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer "+apiKey {
+			t.Errorf("unexpected API authorization header")
+		}
+		var payload struct {
+			Model    string `json:"model"`
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Error(err)
+		}
+		if payload.Model != "test-api-model" || len(payload.Messages) != 2 {
+			t.Errorf("API request payload = %#v", payload)
+		}
+		json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{
+				"message": map[string]string{"content": "Analyse API"},
+			}},
+		})
+	}))
+	defer apiServer.Close()
+
+	backend := testBackend(t, "http://127.0.0.1:11434")
+	if err := backend.SetAISettings(context.Background(), AISettings{
+		Provider: "api", BaseURL: apiServer.URL + "/v1", Model: "test-api-model",
+		IntervalSeconds: 30, apiKey: apiKey,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	var persisted string
+	if err := backend.db.QueryRow(`SELECT value FROM soc_settings WHERE key = 'ai_config'`).
+		Scan(&persisted); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(persisted, apiKey) {
+		t.Fatal("API key was stored in plaintext")
+	}
+	settings, err := backend.AISettings(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !settings.APIKeyConfigured {
+		t.Fatal("API key should be marked as configured")
+	}
+	response, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(response), apiKey) {
+		t.Fatal("API key was exposed in the settings response")
+	}
+	analysis, err := backend.analyzeIncident(context.Background(), Incident{Title: "Test incident"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if analysis != "Analyse API" {
+		t.Fatalf("analysis = %q, want API response", analysis)
+	}
+}
+
+func TestAISettingsValidateIntervalAndRequireAPIKey(t *testing.T) {
+	backend := testBackend(t, "http://127.0.0.1:11434")
+	if err := backend.SetAISettings(context.Background(), AISettings{
+		Provider: "local", BaseURL: "http://127.0.0.1:11434", Model: "local",
+		IntervalSeconds: 4,
+	}, false); err == nil {
+		t.Fatal("expected interval below the minimum to be rejected")
+	}
+	if err := backend.SetAISettings(context.Background(), AISettings{
+		Provider: "api", BaseURL: "https://api.example.com/v1", Model: "api",
+		IntervalSeconds: 60,
+	}, true); err == nil {
+		t.Fatal("expected API provider without a key to be rejected")
+	}
+}
+
+func TestAIWorkerRespectsConfiguredIntervalBetweenQueuedRequests(t *testing.T) {
+	requestTimes := make(chan time.Time, 2)
+	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requestTimes <- time.Now()
+		json.NewEncoder(w).Encode(map[string]string{"response": "Analyse de test"})
+	}))
+	defer ollama.Close()
+
+	backend := testBackend(t, ollama.URL)
+	ctx := context.Background()
+	for _, alert := range []map[string]any{
+		alertPayload("interval-one", highAlertLevel, "agent-one", "198.51.100.31"),
+		alertPayload("interval-two", highAlertLevel, "agent-two", "198.51.100.32"),
+	} {
+		if _, _, err := backend.IngestAlert(ctx, "tenant-a", alert); err != nil {
+			t.Fatal(err)
+		}
+	}
+	incidents, err := backend.ListIncidents(ctx, "tenant-a", "", 10)
+	if err != nil || len(incidents) != 2 {
+		t.Fatalf("incidents = %d, error = %v; want 2", len(incidents), err)
+	}
+	for _, incident := range incidents {
+		if err := backend.QueueIncidentAnalysis(ctx, "tenant-a", incident.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := backend.SetAISettings(ctx, AISettings{
+		Provider: "local", BaseURL: ollama.URL, Model: "test-model", IntervalSeconds: 5,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	workerContext, stopWorker := context.WithCancel(ctx)
+	backend.StartAIWorker(workerContext)
+	var first, second time.Time
+	select {
+	case first = <-requestTimes:
+	case <-time.After(5 * time.Second):
+		stopWorker()
+		backend.WaitBackground()
+		t.Fatal("first queued analysis was not sent")
+	}
+	select {
+	case second = <-requestTimes:
+	case <-time.After(8 * time.Second):
+		stopWorker()
+		backend.WaitBackground()
+		t.Fatal("second queued analysis was not sent")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		control, err := backend.AIControl(ctx, "tenant-a")
+		if err != nil {
+			stopWorker()
+			backend.WaitBackground()
+			t.Fatal(err)
+		}
+		completed := 0
+		for _, job := range control.Queue {
+			if job.Status == "done" {
+				completed++
+			}
+		}
+		if completed == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			stopWorker()
+			backend.WaitBackground()
+			t.Fatal("both queued analyses did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	stopWorker()
+	backend.WaitBackground()
+	if gap := second.Sub(first); gap < 5*time.Second {
+		t.Fatalf("gap between queued requests = %s, want at least 5 seconds", gap)
 	}
 }
 

@@ -54,6 +54,9 @@ h2 { font-size: 1.15rem; margin-bottom: 5px; }
 .wazuh-manager-api-fields > p { margin-bottom: 0; }
 .admin-form input, .admin-form select { background: #fff; width: 100%; }
 .admin-form button { justify-self: start; margin-top: 6px; }
+.ai-settings-form { max-width: 620px; }
+.ai-settings-form > p { margin: 0 0 4px; }
+.ai-settings-form .inline-option { display: flex; }
 .field-help-control { align-items: center; display: flex; gap: 7px; position: relative; width: max-content; max-width: 100%; }
 .field-help-control > label:not(.inline-option) { display: block; }
 .admin-form .info-toggle { margin: 0; }

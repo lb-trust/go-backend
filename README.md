@@ -372,7 +372,8 @@ d’exécution, pas une source du projet.
   `agent.labels.group` (par exemple `ClientA` et `ClientB`). Ce label de groupe
   est distinct du `tenant_id`, qui détermine l’isolation des données.
 - Corrélation des incidents et file persistante d’analyse IA.
-- Analyse automatique ou manuelle avec Ollama.
+- Analyse automatique ou manuelle avec Ollama local ou une API compatible OpenAI.
+- Configuration du fournisseur, du modèle et du délai entre les analyses automatiques depuis le menu burger.
 - Publication optionnelle des analyses automatiques qualifiées vers IRIS DFIR.
 - Dashboard intégré et page de maintenance Wazuh, sans dépendance JavaScript
   externe ; la maintenance affiche aussi l’espace utilisé par SQLite, WAL et
@@ -388,7 +389,7 @@ d’exécution, pas une source du projet.
 | `WAZUH_POLL_SECONDS` | `60` | Période entre les contrôles ; minimum 15 secondes. |
 | `SOC_TENANTS_JSON` | tenant `client-a`, sans jeton API | Objet JSON facultatif `jeton: tenant_id` pour les intégrations qui appellent l’API. |
 | `SOC_DB_PATH` | `soc.db` | Chemin de la base SQLite. |
-| `SOC_CREDENTIAL_KEY_FILE` | généré par `start.sh` | Fichier de clé aléatoire de 32 octets utilisé pour chiffrer le mot de passe Wazuh. En lancement manuel du binaire, fournissez vous-même ce chemin. |
+| `SOC_CREDENTIAL_KEY_FILE` | généré par `start.sh` | Fichier de clé aléatoire de 32 octets utilisé pour chiffrer les identifiants Wazuh et la clé API IA. En lancement manuel du binaire, fournissez vous-même ce chemin. |
 | `SOC_SETUP_ALLOWED_IP` | vide | Adresse IPv4 ou IPv6 exacte autorisée en plus de la connexion locale à créer le premier compte admin ; par défaut, seule une connexion locale est autorisée. |
 | `SOC_HOST` / `SOC_PORT` | `127.0.0.1` / `8080` | Adresse et port du serveur HTTP. `go run` écoute localement ; `start.sh` configure `0.0.0.0` en HTTPS pour l’accès réseau. |
 | `SOC_TLS_CERT_FILE` / `SOC_TLS_KEY_FILE` | non définis | Certificat et clé PEM ; obligatoires ensemble pour écouter sur une adresse non locale. |
@@ -491,13 +492,15 @@ IA et les routes `/api/admin/...` nécessitent une session administrateur.
 | `GET /api/wazuh/status` | État des sources Wazuh du client, erreurs éventuelles et taille des fichiers SQLite. |
 | `GET /api/control/ai` | État de la file IA et 100 derniers traitements. |
 | `PATCH /api/control/ai` | Pause/reprise globale, corps `{"enabled":false}` ou `{"enabled":true}`. |
+| `GET /api/admin/ai-settings` | Lire les paramètres IA ; réservé aux administrateurs, sans divulguer la clé API. |
+| `PUT /api/admin/ai-settings` | Enregistrer le fournisseur local/API, le modèle, la clé API et l’intervalle entre envois. |
 | `GET /api/alerts?limit=100&since=...` | Groupes d’alertes récents ; `since` est une date RFC3339. |
 | `POST /api/alerts` | Ingestion manuelle d’une alerte JSON Wazuh. |
 | `GET /api/incidents` | Liste paginée ; filtres facultatifs `status`, `severity`, `min_level`, `q`, `from`, `to` et `group`. `limit` est plafonné à 500, `offset` parcourt les pages. La réponse contient `items`, `total`, `offset`, `limit` et `has_more`. |
 | `GET /api/incidents/{id}` | Incident, alertes liées et feedback. |
 | `PATCH /api/incidents/{id}` | Modification de `status` et/ou ajout de `feedback`. |
 | `DELETE /api/incidents/{id}` | Supprimer l’incident, ses commentaires, son analyse et son traitement IA ; les alertes sources sont conservées. Refusé pendant une analyse en cours. |
-| `POST /api/incidents/{id}/analyze` | Analyse manuelle avec Ollama. |
+| `POST /api/incidents/{id}/analyze` | Analyse manuelle immédiate avec le fournisseur IA configuré. |
 | `POST /api/incidents/{id}/queue` | Forcer une nouvelle analyse via la file persistante. |
 | `DELETE /api/incidents/{id}/queue` | Retirer de la file un traitement en attente ou en échec. |
 
@@ -519,7 +522,14 @@ réessayées jusqu’à trois fois.
 
 La pause IA est globale et persistante ; elle n’interrompt pas la collecte
 Wazuh. Une analyse déjà démarrée peut se terminer. « Forcer l’analyse » remet
-l’incident en file, même s’il a déjà été analysé.
+l’incident en file, même s’il a déjà été analysé. Depuis le menu burger,
+« Configuration de l’IA » permet de choisir Ollama local ou une API compatible
+OpenAI et de régler le délai entre deux analyses automatiques (60 secondes par
+défaut, configurable de 5 secondes à 1 heure). Les analyses en file sont
+envoyées une par une, y compris celles forcées depuis un incident. L’analyse
+directe lancée via `POST /api/incidents/{id}/analyze` reste immédiate. Les clés
+API sont chiffrées dans SQLite avec
+`SOC_CREDENTIAL_KEY_FILE`.
 
 ## Développement et tests
 
