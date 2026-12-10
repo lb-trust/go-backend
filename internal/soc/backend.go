@@ -1211,14 +1211,26 @@ func (b *Backend) alertsClearedAt(ctx context.Context) (time.Time, error) {
 }
 
 func (b *Backend) Dashboard(ctx context.Context, tenantID string) (map[string]any, error) {
-	result := map[string]any{"alerts": 0, "incidents": 0, "open_incidents": 0, "severity": map[string]int{}}
+	result := map[string]any{
+		"alerts": 0, "alerts_last_24h": 0, "incidents": 0,
+		"open_incidents": 0, "severity": map[string]int{},
+	}
 	for query, key := range map[string]string{
-		`SELECT COUNT(*) FROM alert_groups WHERE tenant_id = ?`:                                      "alerts",
-		`SELECT COUNT(*) FROM incidents WHERE tenant_id = ?`:                                         "incidents",
-		`SELECT COUNT(*) FROM incidents WHERE tenant_id = ? AND status IN ('open', 'investigating')`: "open_incidents",
+		`SELECT COUNT(*) FROM alert_groups WHERE tenant_id = ?`:                                           "alerts",
+		`SELECT COUNT(*) FROM alert_events WHERE tenant_id = ? AND occurred_at >= ? AND occurred_at <= ?`: "alerts_last_24h",
+		`SELECT COUNT(*) FROM incidents WHERE tenant_id = ?`:                                              "incidents",
+		`SELECT COUNT(*) FROM incidents WHERE tenant_id = ? AND status IN ('open', 'investigating')`:      "open_incidents",
 	} {
 		var count int
-		if err := b.db.QueryRowContext(ctx, query, tenantID).Scan(&count); err != nil {
+		var err error
+		if key == "alerts_last_24h" {
+			now := time.Now().UTC()
+			err = b.db.QueryRowContext(ctx, query, tenantID,
+				formatDatabaseTime(now.Add(-24*time.Hour)), formatDatabaseTime(now)).Scan(&count)
+		} else {
+			err = b.db.QueryRowContext(ctx, query, tenantID).Scan(&count)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("calculer le tableau de bord: %w", err)
 		}
 		result[key] = count

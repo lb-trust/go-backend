@@ -363,6 +363,36 @@ func TestIngestGroupsAlertsAndDeduplicatesWazuhIDs(t *testing.T) {
 	}
 }
 
+func TestDashboardCountsAlertOccurrencesFromLast24Hours(t *testing.T) {
+	backend := testBackend(t, "")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, alert := range []struct {
+		id       string
+		tenantID string
+		time     time.Time
+	}{
+		{id: "recent-one", tenantID: "tenant-a", time: now},
+		{id: "recent-two", tenantID: "tenant-a", time: now.Add(-23 * time.Hour)},
+		{id: "too-old", tenantID: "tenant-a", time: now.Add(-25 * time.Hour)},
+		{id: "other-tenant", tenantID: "tenant-b", time: now},
+	} {
+		payload := alertPayload(alert.id, 5, alert.id, "")
+		payload["timestamp"] = alert.time.Format(time.RFC3339Nano)
+		if _, _, err := backend.IngestAlert(ctx, alert.tenantID, payload); err != nil {
+			t.Fatalf("ingest alert %q: %v", alert.id, err)
+		}
+	}
+
+	dashboard, err := backend.Dashboard(ctx, "tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := dashboard["alerts_last_24h"]; got != 2 {
+		t.Fatalf("alerts_last_24h = %v, want 2", got)
+	}
+}
+
 func TestIncidentOccurrencesCountOnlyPrimaryAlert(t *testing.T) {
 	backend := testBackend(t, "")
 	ctx := context.Background()

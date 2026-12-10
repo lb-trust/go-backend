@@ -75,7 +75,7 @@ h2 { font-size: 1.15rem; margin-bottom: 5px; }
 .maintenance-back { border-radius: 7px; font-size: .9rem; font-weight: 650; padding: 10px 15px; text-decoration: none; }
 .home-intro { align-items: center; display: flex; justify-content: space-between; gap: 20px; }
 .home-intro p:last-child { margin-bottom: 0; }
-.home-metrics { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home-metrics { display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .home-metric { display: grid; gap: 7px; margin: 0; min-width: 0; }
 .home-metric strong { font-size: clamp(1.15rem, 2.2vw, 1.6rem); overflow-wrap: anywhere; }
 .home-metric .muted { line-height: 1.4; }
@@ -265,6 +265,10 @@ tr:last-child td { border-bottom: 0; }
   #incident-dialog, #vulnerability-dialog, #agent-report-dialog { padding: 18px; }
   #alert-dialog { padding: 18px; }
   .incident-detail-grid { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 651px) and (max-width: 900px) {
+  .home-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
