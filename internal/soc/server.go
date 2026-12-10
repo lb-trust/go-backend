@@ -19,6 +19,7 @@ func (b *Backend) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", dashboardHandler())
 	mux.Handle("GET /events", dashboardHandler())
+	mux.Handle("GET /security-agents", dashboardHandler())
 	mux.Handle("GET /accounts", dashboardHandler())
 	mux.Handle("GET /settings", dashboardHandler())
 	mux.Handle("GET /ai-settings", dashboardHandler())

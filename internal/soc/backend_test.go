@@ -1303,6 +1303,30 @@ func TestAPIRequiresTenantTokenAndReturnsTenantData(t *testing.T) {
 		t.Fatalf("maintenance JavaScript status = %d, want %d", maintenanceAssetResponse.StatusCode, http.StatusOK)
 	}
 	maintenanceAssetResponse.Body.Close()
+	securityAgentsResponse, err := client.Get(server.URL + "/security-agents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if securityAgentsResponse.StatusCode != http.StatusOK {
+		securityAgentsResponse.Body.Close()
+		t.Fatalf("security agents page status = %d, want %d", securityAgentsResponse.StatusCode, http.StatusOK)
+	}
+	securityAgentsResponse.Body.Close()
+	for _, assetPath := range []string{
+		"/assets/security-agents.js",
+		"/assets/security-agents.css",
+	} {
+		assetResponse, err := client.Get(server.URL + assetPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if assetResponse.StatusCode != http.StatusOK {
+			assetResponse.Body.Close()
+			t.Fatalf("security agents asset %s status = %d, want %d",
+				assetPath, assetResponse.StatusCode, http.StatusOK)
+		}
+		assetResponse.Body.Close()
+	}
 
 	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/alerts",
 		jsonBody(alertPayload("evt", highAlertLevel, "agent", "")))

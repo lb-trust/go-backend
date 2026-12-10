@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Score de sécurité des agents — Console SOC</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <link rel="stylesheet" href="/assets/security-agents.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <a class="eyebrow brand-home" href="/">go-soc</a>
+        <h1>Score de sécurité des agents</h1>
+      </div>
+      <div class="maintenance-actions">
+        <button id="refresh-security-agents" type="button" class="secondary">Actualiser</button>
+        <details class="account-menu">
+          <summary aria-label="Ouvrir le menu">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+              <path d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </summary>
+          <nav aria-label="Menu principal">
+            <a href="/">Accueil</a>
+            <a href="/events">Événements</a>
+            <a href="/vulnerabilities">Versions à mettre à jour</a>
+            <a href="/security-agents">Score de sécurité des agents</a>
+            <a href="/maintenance">État de la collecte Wazuh</a>
+            <a href="/accounts">Gestion des comptes</a>
+            <a href="/settings">Configuration Wazuh</a>
+            <a href="/ai-settings">Configuration de l’IA</a>
+          </nav>
+        </details>
+      </div>
+    </header>
+
+    <section class="panel">
+      <p class="eyebrow">POSTES ET SERVEURS SUPERVISÉS</p>
+      <h2>Choisir un agent</h2>
+      <p class="muted">
+        Seuls les agents actuellement connectés au manager Wazuh sont listés. Les scores sont indicatifs
+        et calculés à partir des vulnérabilités détectées et des alertes des 30 derniers jours.
+        Ils ne remplacent pas une analyse de risque.
+      </p>
+      <div class="security-agent-controls">
+        <label for="security-agent-search">
+          Rechercher
+          <input id="security-agent-search" type="search" maxlength="128" autocomplete="off"
+            placeholder="Nom du poste, ID agent ou adresse IP">
+        </label>
+        <label for="security-agent-sort">
+          Trier les agents
+          <select id="security-agent-sort">
+            <option value="score-asc">Score le plus faible</option>
+            <option value="score-desc">Score le plus élevé</option>
+            <option value="name-asc">Nom A à Z</option>
+          </select>
+        </label>
+      </div>
+      <p id="security-agent-status" class="muted" role="status" aria-live="polite">
+        Chargement des agents Wazuh…
+      </p>
+      <p id="security-agent-error" class="message" role="status" aria-live="polite"></p>
+      <ul id="security-agent-list" class="wazuh-agent-list" aria-label="Agents et scores de sécurité"></ul>
+      <p class="security-score-note">
+        Barème indicatif : départ à 100, pénalités par détection de vulnérabilité (−10 critique,
+        −6 élevée, −3 moyenne, −1 faible ; pénalité plafonnée à 60) et par groupe d’alerte
+        (−8 niveau Wazuh 12+, −4 niveaux 10–11, −2 niveaux 7–9 ; pénalité plafonnée à 40).
+        Les alertes sont des groupes reçus par le backend, pas le total de leurs occurrences.
+      </p>
+      <p id="security-agent-data-limit" class="muted" hidden></p>
+    </section>
+
+    <dialog id="security-agent-dialog" aria-labelledby="security-agent-heading">
+      <div class="incident-dialog-header">
+        <div>
+          <p class="eyebrow">ÉVALUATION DE L’AGENT</p>
+          <h2 id="security-agent-heading">Agent</h2>
+        </div>
+        <button id="close-security-agent" type="button" class="secondary icon-button"
+          aria-label="Fermer le détail de l’agent" title="Fermer">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <p id="security-agent-detail-error" class="message" role="status" aria-live="polite"></p>
+      <div class="security-score-panel">
+        <div>
+          <span class="detail-label">Score de sécurité indicatif</span>
+          <strong id="security-agent-score">—</strong>
+        </div>
+        <span id="security-agent-score-label" class="badge">Calcul en cours</span>
+      </div>
+      <div class="incident-detail-grid">
+        <div>
+          <span class="detail-label">Connexion au manager</span>
+          <strong id="security-agent-connection"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Mises à jour de sécurité</span>
+          <strong id="security-agent-update-state"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Alertes critiques (30 jours)</span>
+          <strong id="security-agent-critical-alerts"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Vulnérabilités détectées</span>
+          <strong id="security-agent-vulnerabilities"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Nom et ID</span>
+          <strong id="security-agent-identity"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Adresse IP</span>
+          <strong id="security-agent-ip"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Groupes</span>
+          <strong id="security-agent-groups"></strong>
+        </div>
+        <div>
+          <span class="detail-label">Alertes analysées</span>
+          <strong id="security-agent-alert-window"></strong>
+        </div>
+      </div>
+      <p id="security-agent-update-note" class="muted"></p>
+
+      <section class="incident-detail-section">
+        <h3>Vulnérabilités par priorité</h3>
+        <div id="security-agent-vulnerability-summary" class="security-priority-summary"></div>
+        <div class="table-wrap">
+          <table class="vulnerability-table">
+            <thead>
+              <tr>
+                <th>Logiciel</th>
+                <th>Version détectée</th>
+                <th>Priorité</th>
+                <th>Détections</th>
+              </tr>
+            </thead>
+            <tbody id="security-agent-vulnerability-body"></tbody>
+          </table>
+        </div>
+        <p id="security-agent-empty-vulnerabilities" class="empty" hidden>
+          Aucune vulnérabilité détectée dans l’inventaire Wazuh disponible.
+        </p>
+        <p id="security-agent-vulnerability-limit" class="muted" hidden></p>
+      </section>
+
+      <section class="incident-detail-section">
+        <h3>Événements suspects <span id="security-agent-suspicious-count" class="muted"></span></h3>
+        <p class="muted">Alertes Wazuh de niveau 7 ou plus reçues au cours des 30 derniers jours.</p>
+        <ul id="security-agent-suspicious-events" class="security-event-list"></ul>
+        <p id="security-agent-empty-events" class="empty" hidden>Aucun évènement suspect trouvé sur cette période.</p>
+      </section>
+    </dialog>
+  </main>
+  <script src="/assets/account-menu.js" defer></script>
+  <script src="/assets/security-agents.js" defer></script>
+</body>
+</html>

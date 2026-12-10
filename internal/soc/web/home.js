@@ -79,7 +79,6 @@ async function refreshHome() {
   document.body.classList.remove("auth-screen");
   const [dashboard, agents, collection] = results;
   if (dashboard.status === "fulfilled") {
-    setValue("#home-alert-count", dashboard.value.alerts.toLocaleString("fr-FR"));
     setValue("#home-alerts-24h-count", dashboard.value.alerts_last_24h.toLocaleString("fr-FR"));
     setValue("#home-open-count", dashboard.value.open_incidents.toLocaleString("fr-FR"));
     setValue(
@@ -87,7 +86,6 @@ async function refreshHome() {
       `${dashboard.value.incidents.toLocaleString("fr-FR")} incident(s) au total, dont ${dashboard.value.open_incidents.toLocaleString("fr-FR")} ouvert(s).`,
     );
   } else {
-    setValue("#home-alert-count", "Indisponible");
     setValue("#home-alerts-24h-count", "Indisponible");
     setValue("#home-open-count", "Indisponible");
     setValue("#home-events-summary", "Impossible de récupérer le résumé des événements.");
