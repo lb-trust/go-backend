@@ -242,9 +242,10 @@ function renderSuspiciousEvents(events) {
     : "Aucun événement suspect trouvé sur cette période.";
   for (const alert of sortedEvents.slice(0, 30)) {
     const item = document.createElement("li");
-    const link = document.createElement("a");
-    link.className = "security-event";
-    link.href = `/events?alert=${encodeURIComponent(alert.id)}`;
+    const button = document.createElement("button");
+    button.className = "security-event";
+    button.type = "button";
+    button.addEventListener("click", () => showSuspiciousEventDetails(alert));
     const heading = document.createElement("div");
     heading.className = "security-event-heading";
     const level = document.createElement("span");
@@ -255,10 +256,30 @@ function renderSuspiciousEvents(events) {
     heading.append(level, date);
     const description = document.createElement("p");
     description.textContent = alert.description || "Aucune description";
-    link.append(heading, description);
-    item.append(link);
+    button.append(heading, description);
+    item.append(button);
     list.append(item);
   }
+}
+
+function showSuspiciousEventDetails(alert) {
+  const dialog = document.querySelector("#security-alert-dialog");
+  setDetailText(
+    "#security-alert-heading",
+    `Règle ${alert.rule_id} · niveau ${alert.rule_level}/15 · ${alert.description || "Aucune description"}`,
+  );
+  setDetailText(
+    "#security-alert-occurrences",
+    `${alert.occurrences} ${alert.occurrences > 1 ? "occurrences" : "occurrence"}`,
+  );
+  setDetailText("#security-alert-first-seen", formatTime(alert.first_seen));
+  setDetailText("#security-alert-last-seen", formatTime(alert.last_seen));
+  setDetailText("#security-alert-agent", alert.agent_name || alert.agent_id || "—");
+  setDetailText("#security-alert-source", alert.source_ip || "—");
+  setDetailText("#security-alert-destination", alert.dest_ip || "—");
+  setDetailText("#security-alert-location", alert.location || "—");
+  setDetailText("#security-alert-raw", JSON.stringify(alert.raw || {}, null, 2));
+  dialog.showModal();
 }
 
 function showAgentDetails(agent) {
@@ -375,7 +396,14 @@ document.querySelector("#refresh-security-agents").addEventListener("click", ref
 document.querySelector("#close-security-agent").addEventListener("click", () => {
   document.querySelector("#security-agent-dialog").close();
 });
+const suspiciousEventDialog = document.querySelector("#security-alert-dialog");
+document.querySelector("#close-security-alert").addEventListener("click", () => {
+  suspiciousEventDialog.close();
+});
 document.querySelector("#security-agent-dialog").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+});
+suspiciousEventDialog.addEventListener("click", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.close();
 });
 

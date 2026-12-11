@@ -158,6 +158,32 @@
         <p id="security-agent-empty-events" class="empty" hidden>Aucun évènement suspect trouvé sur cette période.</p>
       </section>
     </dialog>
+
+    <dialog id="security-alert-dialog" aria-labelledby="security-alert-heading">
+      <div class="incident-dialog-header">
+        <div>
+          <p class="eyebrow">DÉTAIL DE L’ÉVÉNEMENT SUSPECT</p>
+          <h2 id="security-alert-heading">Événement Wazuh</h2>
+        </div>
+        <button id="close-security-alert" type="button" class="secondary icon-button"
+          aria-label="Fermer le détail de l’événement" title="Fermer">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="incident-detail-grid">
+        <div><span class="detail-label">Occurrences</span><strong id="security-alert-occurrences"></strong></div>
+        <div><span class="detail-label">Première occurrence</span><strong id="security-alert-first-seen"></strong></div>
+        <div><span class="detail-label">Dernière occurrence</span><strong id="security-alert-last-seen"></strong></div>
+        <div><span class="detail-label">Agent</span><strong id="security-alert-agent"></strong></div>
+        <div><span class="detail-label">IP source</span><strong id="security-alert-source"></strong></div>
+        <div><span class="detail-label">IP destination</span><strong id="security-alert-destination"></strong></div>
+        <div><span class="detail-label">Emplacement</span><strong id="security-alert-location"></strong></div>
+      </div>
+      <section class="incident-detail-section">
+        <h3>Événement Wazuh brut</h3>
+        <pre id="security-alert-raw" class="alert-raw"></pre>
+      </section>
+    </dialog>
   </main>
   <script src="/assets/account-menu.js" defer></script>
   <script src="/assets/security-agents.js" defer></script>

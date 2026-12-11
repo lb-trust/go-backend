@@ -51,7 +51,6 @@ func (b *Backend) Handler() http.Handler {
 	mux.Handle("DELETE /api/incidents/{id}/queue", b.authenticateAdminRequest(http.HandlerFunc(b.removeQueuedIncidentHandler)))
 	mux.Handle("GET /api/clients", b.authenticate(http.HandlerFunc(b.listClientsHandler)))
 	mux.Handle("GET /api/alerts", b.authenticate(http.HandlerFunc(b.listAlertsHandler)))
-	mux.Handle("GET /api/alerts/{id}", b.authenticate(http.HandlerFunc(b.getAlertHandler)))
 	mux.Handle("POST /api/alerts", b.authenticate(http.HandlerFunc(b.ingestAlertHandler)))
 	mux.Handle("GET /api/incidents", b.authenticate(http.HandlerFunc(b.listIncidentsHandler)))
 	mux.Handle("GET /api/incidents/{id}", b.authenticate(http.HandlerFunc(b.getIncidentHandler)))
@@ -264,19 +263,6 @@ func (b *Backend) listAlertsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, alerts)
-}
-
-func (b *Backend) getAlertHandler(w http.ResponseWriter, r *http.Request) {
-	alert, err := b.loadAlert(r.Context(), b.db, tenantFromContext(r.Context()), r.PathValue("id"))
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "alerte introuvable")
-		return
-	}
-	if err != nil {
-		writeInternalError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, alert)
 }
 
 func (b *Backend) clearAllAlertsHandler(w http.ResponseWriter, r *http.Request) {
