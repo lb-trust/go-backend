@@ -242,7 +242,9 @@ function renderSuspiciousEvents(events) {
     : "Aucun événement suspect trouvé sur cette période.";
   for (const alert of sortedEvents.slice(0, 30)) {
     const item = document.createElement("li");
-    item.className = "security-event";
+    const link = document.createElement("a");
+    link.className = "security-event";
+    link.href = `/events?alert=${encodeURIComponent(alert.id)}`;
     const heading = document.createElement("div");
     heading.className = "security-event-heading";
     const level = document.createElement("span");
@@ -253,7 +255,8 @@ function renderSuspiciousEvents(events) {
     heading.append(level, date);
     const description = document.createElement("p");
     description.textContent = alert.description || "Aucune description";
-    item.append(heading, description);
+    link.append(heading, description);
+    item.append(link);
     list.append(item);
   }
 }

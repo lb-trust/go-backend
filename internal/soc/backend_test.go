@@ -301,6 +301,52 @@ func alertPayload(id string, level int, agentID, sourceIP string) map[string]any
 	}
 }
 
+func TestGetAlertHandlerReturnsTenantScopedAlert(t *testing.T) {
+	backend := testBackend(t, "")
+	alert, _, err := backend.IngestAlert(context.Background(), "tenant-a",
+		alertPayload("detail-event", highAlertLevel, "agent-detail", "192.0.2.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(backend.Handler())
+	defer server.Close()
+
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/alerts/"+alert.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer token-a")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("alert detail status = %d, want %d", response.StatusCode, http.StatusOK)
+	}
+	var result Alert
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.ID != alert.ID || result.Occurrences != 1 {
+		t.Fatalf("alert detail = (%q, %d), want (%q, 1)", result.ID, result.Occurrences, alert.ID)
+	}
+
+	request, err = http.NewRequest(http.MethodGet, server.URL+"/api/alerts/"+alert.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer token-b")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("cross-tenant alert detail status = %d, want %d", response.StatusCode, http.StatusNotFound)
+	}
+}
+
 func TestParseAlertTimestampAcceptsRFC3339AndCompactOffset(t *testing.T) {
 	tests := []struct {
 		name      string

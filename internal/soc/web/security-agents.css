@@ -21,7 +21,8 @@
 .security-priority-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .security-priority-summary .badge { font-variant-numeric: tabular-nums; }
 .security-event-list { display: grid; gap: 8px; list-style: none; margin: 0; max-height: 360px; overflow-y: auto; padding: 0; }
-.security-event { background: #f8f9fc; border: 1px solid #e4e7ec; border-radius: 8px; padding: 11px 12px; }
+.security-event { background: #f8f9fc; border: 1px solid #e4e7ec; border-radius: 8px; color: inherit; display: grid; padding: 11px 12px; text-decoration: none; }
+.security-event:hover, .security-event:focus-visible { border-color: #667085; outline: 2px solid #98a2b3; outline-offset: 2px; }
 .security-event-heading { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 5px; }
 .security-event p { font-size: .84rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
 .security-event time { color: #667085; font-size: .77rem; }

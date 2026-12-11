@@ -72,6 +72,8 @@ let incidentSort = null;
 let refreshTimer;
 let searchTimer;
 let dashboardRequestID = 0;
+const linkedAlertID = new URLSearchParams(window.location.search).get("alert");
+let linkedAlertHandled = false;
 
 function updateColumnFilterSummary() {
   const checkboxes = columnPicker.querySelectorAll("input");
@@ -586,6 +588,20 @@ function openAlertDetails(alert, occurrenceTimes) {
   document.querySelector("#alert-dialog").showModal();
 }
 
+async function openLinkedAlert() {
+  if (!linkedAlertID || linkedAlertHandled) return;
+  linkedAlertHandled = true;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("alert");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  try {
+    const alert = await api(`/api/alerts/${encodeURIComponent(linkedAlertID)}`);
+    openAlertDetails(alert);
+  } catch (error) {
+    pageMessage.textContent = `Impossible d’ouvrir le détail de l’alerte : ${error.message}`;
+  }
+}
+
 async function openIncidentDetails(incidentID) {
   activeIncidentID = incidentID;
   const dialog = document.querySelector("#incident-dialog");
@@ -690,6 +706,7 @@ async function refreshDashboard() {
     renderIncidents(page, control.enabled);
     renderQueue(queue);
     setConnected(true);
+    await openLinkedAlert();
   } catch (error) {
     if (requestID !== dashboardRequestID) return;
     if (sessionStorage.getItem(tokenKey)) pageMessage.textContent = error.message;
