@@ -69,7 +69,7 @@
         Barème indicatif : départ à 100, pénalités par détection de vulnérabilité (−10 critique,
         −6 élevée, −3 moyenne, −1 faible ; pénalité plafonnée à 60) et par groupe d’alerte
         (−8 niveau Wazuh 12+, −4 niveaux 10–11, −2 niveaux 7–9 ; pénalité plafonnée à 40).
-        Les alertes sont des groupes reçus par le backend, pas le total de leurs occurrences.
+        Les alertes critiques sont comptées par groupes reçus par le backend ; le nombre d’événements suspects totalise les occurrences de ces groupes.
       </p>
       <p id="security-agent-data-limit" class="muted" hidden></p>
     </section>

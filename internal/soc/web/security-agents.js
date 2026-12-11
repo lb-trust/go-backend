@@ -139,9 +139,13 @@ function renderAgents() {
     scoreValue.textContent = summary ? `${summary.score}/100` : agent.inventoryError || alertLoadError
       ? "Indisponible"
       : "Calcul…";
+    const suspiciousEventCount = summary?.suspiciousEvents.reduce(
+      (total, alert) => total + (Number(alert.occurrences) || 0),
+      0,
+    );
     const scoreLabel = document.createElement("span");
     scoreLabel.textContent = summary
-      ? `${summary.criticalAlerts.length} alerte(s) critique(s) · ${summary.vulnerabilityTotal} vulnérabilité(s)`
+      ? `${summary.criticalAlerts.length} alerte(s) critique(s) · ${suspiciousEventCount} événement(s) suspect(s) · ${summary.vulnerabilityTotal} vulnérabilité(s)`
       : "Score indicatif";
     score.append(scoreValue, scoreLabel);
     const connection = document.createElement("span");
