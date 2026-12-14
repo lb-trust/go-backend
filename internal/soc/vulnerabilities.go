@@ -271,10 +271,12 @@ type wazuhAgentBuckets struct {
 }
 
 type vulnerabilityAgent struct {
-	ID     string   `json:"id"`
-	Name   string   `json:"name"`
-	IP     string   `json:"ip"`
-	Groups []string `json:"groups,omitempty"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	IP         string   `json:"ip"`
+	Groups     []string `json:"groups,omitempty"`
+	OSName     string   `json:"os_name,omitempty"`
+	OSPlatform string   `json:"os_platform,omitempty"`
 }
 
 func (b *Backend) vulnerabilityAgentsHandler(w http.ResponseWriter, r *http.Request) {
@@ -388,6 +390,10 @@ func (b *Backend) fetchCurrentWazuhAgents(ctx context.Context, source WazuhSourc
 					IP     string   `json:"ip"`
 					Group  []string `json:"group"`
 					Status string   `json:"status"`
+					OS     struct {
+						Name     string `json:"name"`
+						Platform string `json:"platform"`
+					} `json:"os"`
 				} `json:"affected_items"`
 				Total int `json:"total_affected_items"`
 			} `json:"data"`
@@ -406,6 +412,7 @@ func (b *Backend) fetchCurrentWazuhAgents(ctx context.Context, source WazuhSourc
 			}
 			agentsByID[agent.ID] = vulnerabilityAgent{
 				ID: agent.ID, Name: agent.Name, IP: agent.IP, Groups: agent.Group,
+				OSName: agent.OS.Name, OSPlatform: agent.OS.Platform,
 			}
 		}
 		offset += len(result.Data.Agents)

@@ -60,6 +60,26 @@
           </select>
         </label>
       </div>
+      <div class="security-agent-filters" aria-label="Filtres des agents">
+        <details class="agent-multifilter">
+          <summary>Groupes <span id="security-agent-group-selection-label">Tout</span></summary>
+          <div class="agent-multifilter-options" role="group" aria-label="Filtrer par groupe">
+            <label><input id="security-agent-all-groups" type="checkbox" checked> Tout</label>
+            <div id="security-agent-group-options"></div>
+          </div>
+        </details>
+        <details class="agent-multifilter">
+          <summary>OS <span id="security-agent-os-selection-label">Tout</span></summary>
+          <div id="security-agent-os-options" class="agent-multifilter-options" role="group" aria-label="Filtrer par système d’exploitation">
+            <label><input id="security-agent-all-os" type="checkbox" checked> Tout</label>
+            <label><input type="checkbox" value="windows-client"> Windows client</label>
+            <label><input type="checkbox" value="windows-server"> Windows server</label>
+            <label><input type="checkbox" value="linux"> Linux</label>
+            <label><input type="checkbox" value="freebsd"> Free BSD</label>
+            <label><input type="checkbox" value="macos"> macOS</label>
+          </div>
+        </details>
+      </div>
       <p id="security-agent-status" class="muted" role="status" aria-live="polite">
         Chargement des agents Wazuh…
       </p>

@@ -2,6 +2,9 @@
 .security-agent-controls label:first-child { flex: 2 1 300px; }
 .security-agent-controls label:last-child { flex: 1 1 210px; }
 .security-agent-controls input, .security-agent-controls select { width: 100%; }
+.security-agent-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.security-agent-filters > .agent-multifilter { flex: 1 1 190px; }
+.security-agent-filters .agent-multifilter-options > div { display: grid; gap: 9px; }
 .security-agent-card { align-items: center; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) auto; }
 .security-agent-card > span { grid-column: 1 / -1; }
 .security-agent-card-main { display: grid; gap: 5px; min-width: 0; }

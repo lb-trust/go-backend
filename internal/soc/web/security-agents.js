@@ -3,6 +3,9 @@
 const sessionKey = "soc-admin-session";
 const agentList = document.querySelector("#security-agent-list");
 const agentStatus = document.querySelector("#security-agent-status");
+const groupFilterOptions = document.querySelector("#security-agent-group-options");
+const osFilterOptions = document.querySelector("#security-agent-os-options");
+const osCategories = ["windows-client", "windows-server", "linux", "freebsd", "macos"];
 const alertWindowDays = 30;
 const maxAlertGroups = 500;
 const priorityLabels = {
@@ -18,6 +21,10 @@ let alerts = [];
 let alertLoadError = "";
 let alertWindowTruncated = false;
 let loading = false;
+let allGroupsSelected = true;
+let allOSSelected = true;
+const selectedGroups = new Set();
+const selectedOS = new Set();
 
 if (!sessionStorage.getItem(sessionKey)) {
   window.location.replace("/");
@@ -91,11 +98,62 @@ function scoreDescription(score) {
   return { label: "Risque critique", className: "security-critical" };
 }
 
+function operatingSystemCategory(agent) {
+  const inventory = agent.inventory;
+  const os = `${inventory?.os_platform || agent.os_platform || ""} ${inventory?.os_name || agent.os_name || ""}`
+    .toLocaleLowerCase("fr-FR");
+  if (/\bwindows\b/.test(os)) return /\bserver\b/.test(os) ? "windows-server" : "windows-client";
+  if (/\bfreebsd\b/.test(os)) return "freebsd";
+  if (/\b(macos|mac\s*os|darwin)\b/.test(os)) return "macos";
+  if (/\b(linux|ubuntu|debian|fedora|rhel|red hat|rocky|alma linux|almalinux|centos|oracle linux|alpine|arch|manjaro|opensuse|suse|sles|kali|raspbian|gentoo|slackware)\b/.test(os)) {
+    return "linux";
+  }
+  return "";
+}
+
+function updateFilterLabels() {
+  document.querySelector("#security-agent-group-selection-label").textContent = allGroupsSelected
+    ? "Tout"
+    : `${selectedGroups.size} sélectionné${selectedGroups.size > 1 ? "s" : ""}`;
+  document.querySelector("#security-agent-os-selection-label").textContent = allOSSelected
+    ? "Tout"
+    : `${selectedOS.size} sélectionné${selectedOS.size > 1 ? "s" : ""}`;
+}
+
+function renderGroupFilterOptions() {
+  const groups = [...new Set(agents.flatMap((agent) => agent.groups || []))]
+    .sort((left, right) => left.localeCompare(right, "fr-FR", { sensitivity: "base" }));
+  for (const group of selectedGroups) {
+    if (!groups.includes(group)) selectedGroups.delete(group);
+  }
+  groupFilterOptions.replaceChildren();
+  for (const group of groups) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = group;
+    checkbox.checked = selectedGroups.has(group);
+    checkbox.addEventListener("change", () => {
+      allGroupsSelected = false;
+      if (checkbox.checked) selectedGroups.add(group);
+      else selectedGroups.delete(group);
+      document.querySelector("#security-agent-all-groups").checked = false;
+      updateFilterLabels();
+      renderAgents();
+    });
+    label.append(checkbox, document.createTextNode(` ${group}`));
+    groupFilterOptions.append(label);
+  }
+  updateFilterLabels();
+}
+
 function visibleAgents() {
   const query = document.querySelector("#security-agent-search").value.trim().toLocaleLowerCase("fr-FR");
   const matching = agents.filter((agent) =>
     [agent.name, agent.id, agent.ip].some((value) =>
-      (value || "").toLocaleLowerCase("fr-FR").includes(query)),
+      (value || "").toLocaleLowerCase("fr-FR").includes(query))
+      && (allGroupsSelected || (agent.groups || []).some((group) => selectedGroups.has(group)))
+      && (allOSSelected || selectedOS.has(operatingSystemCategory(agent))),
   );
   const sort = document.querySelector("#security-agent-sort").value;
   return matching.sort((left, right) => {
@@ -159,7 +217,7 @@ function renderAgents() {
   if (!loading) {
     agentStatus.textContent = visible.length
       ? `${visible.length} agent(s) affiché(s) sur ${agents.length}.`
-      : agents.length ? "Aucun agent ne correspond à cette recherche." : "Aucun agent actif trouvé.";
+      : agents.length ? "Aucun agent ne correspond à la recherche et aux filtres." : "Aucun agent actif trouvé.";
   }
 }
 
@@ -343,6 +401,7 @@ async function refresh() {
   try {
     agents = await api("/api/vulnerabilities/agents");
     agents = agents.map((agent) => ({ ...agent, inventory: null, inventoryError: "" }));
+    renderGroupFilterOptions();
     renderAgents();
     const since = new Date(Date.now() - alertWindowDays * 24 * 60 * 60 * 1000).toISOString();
     try {
@@ -392,6 +451,39 @@ async function refresh() {
 
 document.querySelector("#security-agent-search").addEventListener("input", renderAgents);
 document.querySelector("#security-agent-sort").addEventListener("change", renderAgents);
+document.querySelector("#security-agent-all-groups").addEventListener("change", (event) => {
+  allGroupsSelected = event.currentTarget.checked;
+  selectedGroups.clear();
+  groupFilterOptions.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+    checkbox.checked = false;
+  });
+  updateFilterLabels();
+  renderAgents();
+});
+document.querySelector("#security-agent-all-os").addEventListener("change", (event) => {
+  allOSSelected = event.currentTarget.checked;
+  selectedOS.clear();
+  osFilterOptions.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+    checkbox.checked = false;
+  });
+  updateFilterLabels();
+  renderAgents();
+});
+osFilterOptions.addEventListener("change", (event) => {
+  const checkbox = event.target;
+  if (!(checkbox instanceof HTMLInputElement) || !osCategories.includes(checkbox.value)) return;
+  allOSSelected = false;
+  if (checkbox.checked) selectedOS.add(checkbox.value);
+  else selectedOS.delete(checkbox.value);
+  document.querySelector("#security-agent-all-os").checked = false;
+  updateFilterLabels();
+  renderAgents();
+});
+document.addEventListener("click", (event) => {
+  for (const filter of document.querySelectorAll(".security-agent-filters .agent-multifilter[open]")) {
+    if (!filter.contains(event.target)) filter.open = false;
+  }
+});
 document.querySelector("#refresh-security-agents").addEventListener("click", refresh);
 document.querySelector("#close-security-agent").addEventListener("click", () => {
   document.querySelector("#security-agent-dialog").close();
