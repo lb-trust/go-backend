@@ -117,7 +117,7 @@ func TestHomeAndEventsPagesAreRoutedSeparately(t *testing.T) {
 		contains string
 		script   string
 	}{
-		{path: "/", contains: "État général du parc", script: "/assets/home.js"},
+		{path: "/", contains: `<section class="home-pages"`, script: "/assets/home.js"},
 		{path: "/events", contains: "<h1>Événements</h1>", script: "/assets/dashboard.js"},
 		{path: "/ai-settings", contains: "<h1>Configuration de l’IA</h1>", script: "/assets/ai-settings.js"},
 	} {

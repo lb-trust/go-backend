@@ -64,51 +64,19 @@
     </section>
 
     <div id="home-dashboard" hidden>
-      <section class="panel home-intro">
-        <div>
-          <p class="eyebrow">VUE D’ENSEMBLE</p>
-          <h2>État général du parc</h2>
-          <p class="muted">Un aperçu des événements de sécurité, des agents connus et de l’état de la collecte.</p>
-        </div>
-        <button id="refresh-home" type="button" class="secondary">Actualiser</button>
-      </section>
-
       <p id="home-error" class="message" role="status" aria-live="polite"></p>
-
-      <section class="home-metrics" aria-label="Résumé du parc">
-        <article class="panel home-metric">
-          <p class="eyebrow">ALERTES RÉCENTES</p>
-          <strong id="home-alerts-24h-count">—</strong>
-          <span class="muted">reçues au cours des dernières 24 heures</span>
-        </article>
-        <article class="panel home-metric">
-          <p class="eyebrow">INCIDENTS OUVERTS</p>
-          <strong id="home-open-count">—</strong>
-          <span class="muted">à traiter ou en cours</span>
-        </article>
-        <article class="panel home-metric">
-          <p class="eyebrow">AGENTS EN LIGNE</p>
-          <strong id="home-agent-count">—</strong>
-          <span class="muted">connectés au manager Wazuh</span>
-        </article>
-        <article class="panel home-metric">
-          <p class="eyebrow">COLLECTE</p>
-          <strong id="home-collection-state">—</strong>
-          <span id="home-collection-details" class="muted">État de la collecte Wazuh</span>
-        </article>
-      </section>
 
       <section class="home-pages" aria-label="Pages principales">
         <a class="panel home-page-link" href="/events">
           <span class="eyebrow">SUPERVISION</span>
           <h2>Événements</h2>
-          <p id="home-events-summary" class="muted">Consulter les incidents, les alertes et leur suivi.</p>
+          <p class="muted">Consulter les incidents, les alertes et leur suivi.</p>
           <span class="home-link-label">Ouvrir les événements <span aria-hidden="true">→</span></span>
         </a>
         <a class="panel home-page-link" href="/vulnerabilities">
           <span class="eyebrow">INVENTAIRE LOGICIEL</span>
           <h2>Mises à jour</h2>
-          <p id="home-updates-summary" class="muted">Consulter les versions détectées par agent et les commandes de mise à jour adaptées à l’OS.</p>
+          <p class="muted">Consulter les versions détectées par agent et les commandes de mise à jour adaptées à l’OS.</p>
           <span class="home-link-label">Voir les mises à jour <span aria-hidden="true">→</span></span>
         </a>
         <a class="panel home-page-link" href="/security-agents">
