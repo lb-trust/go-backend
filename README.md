@@ -2,8 +2,11 @@
 
 Backend SOC écrit en Go. Il collecte des alertes depuis Wazuh Indexer, les
 stocke dans SQLite, les regroupe en incidents et fournit une API ainsi qu’un
-dashboard web. Des analyses peuvent être réalisées par Ollama et, si IRIS est
-configuré, les analyses automatiques qualifiées sont publiées dans sa timeline.
+dashboard web. Le dashboard comprend le suivi des incidents, un inventaire des
+vulnérabilités et une évaluation indicative de la sécurité des agents actifs.
+Des analyses peuvent être réalisées par Ollama ou une API compatible OpenAI
+et, si IRIS est configuré, les analyses automatiques qualifiées sont publiées
+dans sa timeline.
 
 Le projet est distribué sous licence GPL-3.0 : voir [LICENSE](./LICENSE).
 
@@ -177,15 +180,20 @@ expliquent les règles de saisie. Le mot de passe doit contenir au moins
 Depuis **Configuration**, ouvrez **Configuration Wazuh** pour saisir l'URL de
 l'Indexer, le compte en lecture seule et son mot de passe. La connexion est
 testée avant l'enregistrement dans SQLite et la collecte démarre sans
-redémarrage. `start.sh` crée automatiquement la clé locale nécessaire au
-chiffrement du mot de passe ; aucune case ni clé à saisir dans l'interface
-n'est nécessaire. Chaque champ Wazuh comporte une aide « i » avec des exemples.
+redémarrage. Pour afficher les agents actuellement actifs dans les pages
+d'inventaire et de sécurité, configurez aussi l'URL et le compte en lecture
+seule de l'API du manager Wazuh dans ce formulaire. Cette connexion est
+distincte de celle de l'Indexer et nécessite uniquement le droit de lecture
+des agents. `start.sh` crée automatiquement la clé locale nécessaire au
+chiffrement des identifiants ; aucune clé à saisir dans l'interface n'est
+nécessaire. Chaque champ Wazuh comporte une aide « i » avec des exemples.
 
 Les groupes d'agents sont découverts à partir des alertes et affichés en ordre
 alphabétique dans les filtres du dashboard.
 
-L’interface configure une seule connexion Wazuh Indexer. Les groupes viennent
-des alertes de cette source : ils ne nécessitent pas de configuration séparée.
+L’interface configure une connexion Wazuh Indexer et, facultativement, une
+connexion à l’API du manager. Les groupes affichés dans les filtres viennent
+des alertes de l’Indexer et ne nécessitent pas de configuration séparée.
 
 Pour modifier un mot de passe, fournissez l’ancien, puis saisissez deux fois
 le nouveau (12 caractères minimum). La session web expire après 8 heures et est
@@ -325,30 +333,30 @@ go-backend/
 │       └── main.go              # Démarrage serveur, collecteurs et worker IA
 ├── internal/
 │   └── soc/
-│       ├── auth.go               # Comptes, sessions et configuration Wazuh
-│       ├── backend.go           # SQLite, ingestion, regroupement, incidents
-│       ├── backend_test.go      # Tests backend, API et collecte Wazuh
-│       ├── clients.go           # Clients Ollama, Wazuh et IRIS
-│       ├── config.go            # Configuration et validation des variables
-│       ├── config_test.go       # Tests de configuration
-│       ├── control.go           # File IA et contrôle de l’analyse
+│       ├── auth.go              # Comptes, sessions et configuration Wazuh
+│       ├── backend.go           # SQLite, alertes, incidents et score de risque
+│       ├── clients.go           # Clients Ollama, Wazuh et IRIS, collecteurs
+│       ├── config.go            # Configuration et validation
+│       ├── control.go           # File persistante et contrôle de l’analyse IA
+│       ├── credentials.go       # Chiffrement des identifiants
 │       ├── server.go            # Routes HTTP et authentification
-│       ├── web.go               # Intégration des pages web dans le binaire
+│       ├── vulnerabilities.go   # Inventaire et agents actifs Wazuh
+│       ├── web.go               # Pages web embarquées dans le binaire
 │       └── web/
-│           ├── dashboard.css    # Styles partagés des pages
-│           ├── dashboard.js     # Dashboard, filtres et indicateur Wazuh
-│           ├── index.html       # Page principale SOC
-│           ├── maintenance.html # Diagnostic de la collecte Wazuh
-│           ├── maintenance.js  # Affichage du diagnostic Wazuh
-│           ├── accounts.html   # Gestion des comptes administrateurs
-│           ├── settings.html   # Configuration graphique Wazuh
-│           └── admin.js        # Interactions des pages d’administration
+│           ├── home.html, home.js
+│           ├── index.html, dashboard.js, dashboard.css
+│           ├── maintenance.html, maintenance.js
+│           ├── vulnerabilities.html, vulnerabilities.js
+│           ├── security-agents.html, security-agents.js, security-agents.css
+│           ├── accounts.html, settings.html, ai-settings.html
+│           └── admin.js, ai-settings.js, account-menu.js
 ├── other/
 │   └── alert.json              # Exemple d’alerte Wazuh (groupe ClientB)
 ├── LICENSE
 ├── go.mod
 ├── go.sum
-├── Lien_wazuh_backend.md       # Notes d’intégration Wazuh
+├── start.sh                    # Assistant de configuration et lancement Debian
+├── Lien_wazuh_backend.md       # Notes d’intégration Wazuh Indexer
 └── README.md
 ```
 
@@ -364,6 +372,12 @@ d’exécution, pas une source du projet.
   groupes du dashboard sont découverts automatiquement.
 - Recherche d’inventaire par ID, IP ou nom d’agent, présentant les logiciels
   concernés dans l’ordre de priorité sans afficher les détails des CVE.
+- Pages « Versions à mettre à jour » et « Score de sécurité des agents ».
+  Elles utilisent l’API du manager pour lister les agents actifs ; l’inventaire
+  des vulnérabilités et les alertes sont lus dans l’Indexer et le stockage SOC.
+- Évaluation indicative par agent sur les 30 derniers jours : score de 0 à
+  100, pénalités plafonnées à 60 pour les vulnérabilités et à 40 pour les
+  groupes d’alertes. Ce score ne remplace pas une analyse de risque.
 - Collecte périodique optionnelle du Wazuh Indexer en lecture seule et
   ingestion manuelle d’alertes.
 - Déduplication des identifiants Wazuh, regroupement par client, règle et
@@ -378,6 +392,9 @@ d’exécution, pas une source du projet.
 - Dashboard intégré et page de maintenance Wazuh, sans dépendance JavaScript
   externe ; la maintenance affiche aussi l’espace utilisé par SQLite, WAL et
   SHM.
+- Recherche et filtres des agents par nom, ID, IP, groupe et système
+  d’exploitation ; les événements suspects affichent le détail de l’alerte
+  sélectionnée.
 - Détail d’incident accessible en cliquant sur sa ligne : alertes liées,
   résumé IA, changement de statut, commentaires et suppression avec confirmation.
 
@@ -408,15 +425,23 @@ contient :
 | `url` | oui | Origine de Wazuh Indexer, par exemple `https://indexer.example.lan:9200`. |
 | `username`, `password` | oui | Compte Indexer en lecture seule. |
 | `verify_tls` | non | `true` par défaut ; conserve la vérification des certificats TLS. |
+| `manager_api_url` | non | Origine de l’API REST du manager Wazuh, généralement `https://manager:55000`. Nécessaire pour lister les agents actifs dans les pages d’inventaire et de sécurité. |
+| `manager_api_username`, `manager_api_password` | non | Compte API du manager autorisé à lire les agents (`agent:read`). Ces trois paramètres doivent être fournis ensemble. |
+| `manager_api_verify_tls` | non | `true` par défaut ; contrôle la vérification TLS de l’API du manager. |
 | `alerts_index` | non | Index à lire ; `wazuh-alerts-*` par défaut. |
 | `vulnerabilities_index` | non | Index d’inventaire à consulter ; `wazuh-states-vulnerabilities-*` par défaut. |
 | `batch_size` | non | Nombre maximal de résultats par contrôle ; `100` par défaut, maximum `1000`. |
 
-L’écran « Versions à mettre à jour » recherche les détections présentes dans
-l’inventaire Wazuh courant à partir de l’ID d’un agent. Les logiciels sont
-regroupés par nom et version, puis triés selon leur priorité de sévérité ; cet
-écran ne remplace pas la vérification des mises à jour disponibles chez les
-éditeurs.
+Les écrans « Versions à mettre à jour » et « Score de sécurité des agents »
+nécessitent l’API du manager pour lister les agents actuellement actifs. Le
+premier recherche ensuite les détections dans l’index de vulnérabilités à
+partir de l’ID de l’agent. Les logiciels sont regroupés par nom et version,
+puis triés selon leur priorité de sévérité ; l’écran ne remplace pas la
+vérification des mises à jour disponibles chez les éditeurs. Le second
+combine cet inventaire avec les alertes reçues par le backend sur 30 jours.
+Les alertes de niveau 7 ou plus sont présentées comme événements suspects ;
+les scores restent indicatifs et peuvent être indisponibles si les données
+nécessaires n’ont pas pu être chargées.
 
 `tenant_id` est un paramètre interne de l’ancienne configuration par
 environnement ; il n’est pas demandé dans l’interface graphique. Dans le
@@ -460,8 +485,9 @@ Pour un lancement manuel du binaire sans `start.sh`, il faut fournir un fichier
 de clé et définir `SOC_CREDENTIAL_KEY_FILE`. Pour IRIS, gardez la clé API dans
 l'environnement ou un gestionnaire de secrets, jamais dans le dépôt.
 
-Pour un exemple détaillé de déploiement avec Nginx et TLS sur Debian 13, voir
-[SECURISER-HTTP-DEBIAN-13.md](./SECURISER-HTTP-DEBIAN-13.md).
+La procédure d’installation de ce README configure directement HTTPS et le
+pare-feu. Pour les détails de la collecte depuis Wazuh Indexer, voir
+[Lien_wazuh_backend.md](./Lien_wazuh_backend.md).
 
 ## API
 
@@ -490,6 +516,8 @@ IA et les routes `/api/admin/...` nécessitent une session administrateur.
 | `GET /api/dashboard` | Compteurs et sévérités du client. |
 | `GET /api/clients` | Groupes Wazuh présents pour le client du jeton connecté. |
 | `GET /api/wazuh/status` | État des sources Wazuh du client, erreurs éventuelles et taille des fichiers SQLite. |
+| `GET /api/vulnerabilities/agents` | Agents actifs du manager Wazuh ; nécessite une configuration valide de son API. |
+| `GET /api/vulnerabilities?search=<nom-ou-id-ou-ip>` | Inventaire des vulnérabilités d’un agent dans l’Indexer ; la recherche doit identifier un agent sans ambiguïté. |
 | `GET /api/control/ai` | État de la file IA et 100 derniers traitements. |
 | `PATCH /api/control/ai` | Pause/reprise globale, corps `{"enabled":false}` ou `{"enabled":true}`. |
 | `GET /api/admin/ai-settings` | Lire les paramètres IA ; réservé aux administrateurs, sans divulguer la clé API. |
