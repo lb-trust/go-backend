@@ -27,6 +27,93 @@ function showHome() {
   document.querySelector("#home-error").textContent = "";
 }
 
+async function api(path) {
+  const response = await fetch(path, {
+    headers: { Authorization: `Bearer ${sessionStorage.getItem(sessionKey) || ""}` },
+    cache: "no-store",
+  });
+  if (response.status === 401) {
+    sessionStorage.removeItem(sessionKey);
+    showLogin("Session expirée : reconnectez-vous avec votre compte.");
+    throw new Error("Session expirée.");
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+  return data;
+}
+
+function setValue(selector, value) {
+  document.querySelector(selector).textContent = value;
+}
+
+function renderCollection(status) {
+  if (!status.configured || !status.sources.length) {
+    setValue("#home-collection-state", "Non configurée");
+    setValue("#home-collection-details", "Aucune source Wazuh associée à ce compte.");
+    return;
+  }
+  const sources = status.sources;
+  const errored = sources.filter((source) => source.state === "error");
+  const pending = sources.filter((source) => source.state === "unknown");
+  if (errored.length) {
+    setValue("#home-collection-state", "En erreur");
+    setValue("#home-collection-details", `${errored.length} source(s) en erreur sur ${sources.length}.`);
+  } else if (pending.length) {
+    setValue("#home-collection-state", "En attente");
+    setValue("#home-collection-details", `${pending.length} source(s) en attente du premier contrôle.`);
+  } else {
+    setValue("#home-collection-state", "Opérationnelle");
+    setValue("#home-collection-details", `${sources.length} source(s) Wazuh joignable(s).`);
+  }
+}
+
+async function refreshHome() {
+  setupPanel.hidden = true;
+  loginPanel.hidden = true;
+  setValue("#home-error", "");
+  const results = await Promise.allSettled([
+    api("/api/dashboard"),
+    api("/api/vulnerabilities/agents"),
+    api("/api/wazuh/status"),
+  ]);
+  if (!sessionStorage.getItem(sessionKey)) return;
+
+  showHome();
+  const [dashboard, agents, collection] = results;
+  if (dashboard.status === "fulfilled") {
+    setValue("#home-alerts-24h-count", dashboard.value.alerts_last_24h.toLocaleString("fr-FR"));
+    setValue("#home-open-count", dashboard.value.open_incidents.toLocaleString("fr-FR"));
+    setValue(
+      "#home-events-summary",
+      `${dashboard.value.incidents.toLocaleString("fr-FR")} incident(s) au total, dont ${dashboard.value.open_incidents.toLocaleString("fr-FR")} ouvert(s).`,
+    );
+  } else {
+    setValue("#home-alerts-24h-count", "Indisponible");
+    setValue("#home-open-count", "Indisponible");
+    setValue("#home-events-summary", "Impossible de récupérer le résumé des événements.");
+    setValue("#home-error", dashboard.reason.message);
+  }
+
+  if (agents.status === "fulfilled") {
+    const count = agents.value.length;
+    setValue("#home-agent-count", count.toLocaleString("fr-FR"));
+    setValue(
+      "#home-updates-summary",
+      `${count.toLocaleString("fr-FR")} agent(s) en ligne. Sélectionnez-en un pour consulter les versions détectées et les commandes adaptées.`,
+    );
+  } else {
+    setValue("#home-agent-count", "Indisponible");
+    setValue("#home-updates-summary", `Impossible de lire les agents du manager Wazuh : ${agents.reason.message}`);
+  }
+
+  if (collection.status === "fulfilled") {
+    renderCollection(collection.value);
+  } else {
+    setValue("#home-collection-state", "Indisponible");
+    setValue("#home-collection-details", collection.reason.message);
+  }
+}
+
 setupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = setupForm.querySelector("button[type=submit]");
@@ -77,7 +164,7 @@ loginForm.addEventListener("submit", async (event) => {
     if (!response.ok) throw new Error(result.error || `Erreur HTTP ${response.status}`);
     sessionStorage.setItem(sessionKey, result.token);
     document.querySelector("#password").value = "";
-    showHome();
+    await refreshHome();
   } catch (error) {
     errorMessage.textContent = error.message;
   } finally {
@@ -115,7 +202,7 @@ async function initializeHome() {
       return;
     }
     if (sessionStorage.getItem(sessionKey)) {
-      showHome();
+      await refreshHome();
     } else {
       showLogin();
     }
